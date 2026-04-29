@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+app/backend/venv/
+
+# Node / frontend deps
+node_modules/
+dist/
+build/
+
+# Logs / temp
+*.log
+*.tmp
+temp/
+tmp/
+
+# Generated media / uploads / captures
+*.wav
+*.webm
+*.mp4
+*.mov
+*.mkv
+*.avi
+
+# Data, archives, generated logs
+data/
+legacy_archive/
+
+# Model checkpoints / large ML files
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.bin
+*.safetensors
+*.pkl
+*.joblib
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Antigravity helper scripts if not needed
+scripts/reorganize_ui.py
+scripts/replace_texts.py

@@ -1,0 +1,1650 @@
+# Revoice / AMAC Change Log
+
+Log generated: 2026-04-28 22:10:43 +05:30  
+Purpose: Chronological continuity log for high-signal project milestones.
+
+## Recent events (newest first)
+
+- **2026-04-29: Polished demo UI with primary recorded-video workflow and collapsed advanced diagnostics**
+  - Goal:
+    - Keep recorded-video upload as the primary visible workflow.
+    - Keep research diagnostics and tooling available, but collapsed by default.
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/index.html`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - UI changes:
+    - Added clean title/subtitle:
+      - `Revoice AMAC — Prompted Multimodal Speech Practice`
+      - upload short recorded attempt and analyze audio + lip movement
+    - Added primary `Main Workflow` card:
+      - target phrase
+      - recorded video upload
+      - `Run Analysis` button
+      - prompted ASR toggle
+    - Main result card now foregrounds:
+      - Practice Feedback Score
+      - Audio Recognition
+      - Lip Movement
+      - Assisted Target-aware Match
+      - quality badges: audio quality, lip tracking, overmatch risk
+    - Retained research transcript rows:
+      - `CTC audio`
+      - `Video CTC`
+      - `Fused CTC`
+      - `Pretrained ASR, free decode`
+      - `Pretrained ASR, target-aware assisted`
+    - Moved dense developer data into collapsed advanced sections:
+      - secondary live capture controls and diagnostics
+      - backend upload raw response
+      - local evaluation raw metrics
+      - session log and import/export
+      - aggregate alpha summary
+      - fusion controls and alpha sweep tools
+  - Practice Feedback Score:
+    - Frontend formula:
+      - `0.70 * best_unbiased_similarity + 0.30 * visual_effort_score`
+    - Fallback:
+      - if visual effort missing or lip tracking quality `< 0.5`, fallback to `best_unbiased_similarity` and show warning
+  - Safety/logic preserved:
+    - No backend model/scoring logic changes.
+    - CTC audio/video/fusion logic unchanged.
+    - Dual ASR safety logic unchanged.
+    - Visual effort scoring logic unchanged.
+    - Recorded video upload preserved.
+    - Browser live capture preserved (now secondary/advanced).
+  - Validation checks:
+    - Recorded-video upload smoke test on `C:\Users\shari\Downloads\WIN_20260429_03_08_07_Pro.mp4`
+    - result: `status=200`, `mode=upload_recorded_video_inference`
+    - free/target ASR fields present and overmatch risk still present
+    - visual effort fields present
+    - static checks confirmed `best_unbiased_source`, row labels, and advanced sections
+    - 32->28 remap path in `app/backend/inference.py` unchanged
+  - Cache bust:
+    - `app/index.html` now loads:
+      - `frontend/SynchronizedCaptureTest.jsx?v=demo-polish-20260429-01`
+
+- **2026-04-29: Added demo visual effort score and reorganized recorded-video scoring UI**
+  - Manual validation received:
+    - File: `WIN_20260429_03_08_07_Pro.mp4`
+    - Expected phrase: `set blue by k nine now`
+    - status `ok`
+    - mode `upload_recorded_video_inference`
+    - audio extraction source `video_file_audio_track`
+    - audio decode backend `pyav`
+    - audio duration `3.9467s`
+    - audio RMS `0.021444`
+    - decoded/processed/detected frames `84/84/84`
+    - free ASR transcript `set blue by k9 now`
+    - free ASR CER/WER/similarity `0.0000/0.0000/1.0000`
+    - target-aware transcript `set blue by k nine now`
+    - target-aware overmatch risk `false`
+    - best unbiased source `pretrained_asr_basic`
+  - Decision:
+    - Recorded-video upload is now the preferred demo workflow.
+    - Live browser capture remains available but is secondary because browser microphone quality is unstable.
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/backend/routes/inference_routes.py`
+    - `app/backend/services/media_decode.py`
+    - `app/backend/services/video_preprocess.py`
+    - `app/backend/services/pretrained_asr_fallback.py`
+  - Backend changes:
+    - Added mouth ROI temporal motion scoring in `app/backend/services/video_preprocess.py`.
+    - Added top-level upload response fields:
+      - `lip_tracking_quality_score`
+      - `lip_motion_score`
+      - `lip_active_frame_ratio`
+      - `visual_effort_score`
+      - `visual_effort_label`
+      - `visual_effort_warning`
+    - Existing CTC audio/video/fusion model logic was not changed.
+    - Dual free/target-aware ASR safety logic was not changed.
+  - Visual/lip score formula:
+    - `usable_lip_frame_ratio = processed_frame_count / decoded_frame_count`
+    - `detection_success_ratio = detection_success_count / decoded_frame_count`
+    - `lip_tracking_quality_score = 0.5 * usable_lip_frame_ratio + 0.5 * detection_success_ratio`
+    - Mouth ROI motion is frame-to-frame absolute difference over normalized 64x64 grayscale mouth frames.
+    - `lip_active_frame_ratio = fraction(mean_frame_diff >= 0.012)`
+    - `lip_motion_score = clamp(mean_lip_motion / 0.035, 0, 1)`
+    - `visual_effort_score = clamp(0.45 * lip_tracking_quality_score + 0.35 * lip_motion_score + 0.20 * lip_active_frame_ratio, 0, 1)`
+    - Labels: `strong >= 0.75`, `adequate >= 0.50`, `low >= 0.25`, otherwise `insufficient`.
+  - Frontend changes:
+    - Prompted scoring panel is now a demo result card:
+      - audio recognition, free ASR
+      - lip movement / visual effort
+      - assisted target-aware check
+      - capture status
+    - Dense raw ASR/visual fields are under `Advanced Diagnostics`.
+    - Research rows remain visible:
+      - `CTC audio`
+      - `Video CTC`
+      - `Fused CTC`
+      - `Pretrained ASR, free decode`
+      - `Pretrained ASR, target-aware assisted`
+    - UI cache marker updated to `visual-effort-demo-20260429-01`.
+    - CSV and JSON exports include:
+      - `lip_tracking_quality_score`
+      - `lip_motion_score`
+      - `lip_active_frame_ratio`
+      - `visual_effort_score`
+      - `visual_effort_label`
+      - `visual_effort_warning`
+  - Validation commands:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/services/video_preprocess.py app/backend/routes/inference_routes.py app/backend/services/media_decode.py app/backend/services/pretrained_asr_fallback.py`
+    - `.\app\backend\venv\Scripts\python.exe -c "import app.backend.main; print('IMPORT_OK')"`
+    - recorded-video upload smoke test on `C:\Users\shari\Downloads\WIN_20260429_03_08_07_Pro.mp4`
+    - static `rg` checks for UI rows, best-unbiased fields, overmatch risk, export fields, and visual effort fields
+    - `rg -n "32|28|remap|fold|class" app/backend/inference.py`
+    - `vite --version`
+  - Test results:
+    - Py compile passed.
+    - App import passed; existing checkpoints loaded but were not modified.
+    - Recorded-video upload returned `status=200`, `mode=upload_recorded_video_inference`.
+    - Smoke-test visual fields:
+      - `lip_tracking_quality_score=1.0`
+      - `lip_motion_score=0.5468552666`
+      - `lip_active_frame_ratio=0.6746987952`
+      - `visual_effort_score=0.7763391023`
+      - `visual_effort_label=strong`
+      - `visual_effort_warning=None`
+    - Dual-ASR fields still appeared:
+      - `pretrained_asr_decode_mode=dual_basic_and_target_aware`
+      - free transcript `set blue by k9 now`
+      - target-aware transcript `set blue by k nine now`
+      - `target_aware_overmatch_risk=false`
+    - Expected 32-to-28 warning path remained present.
+    - Vite remains unavailable on PATH (`VITE_UNAVAILABLE`).
+  - Not tested:
+    - Manual browser export after this UI reorganization.
+    - Vite build, because Vite is not available on PATH.
+  - Safety:
+    - No training.
+    - No checkpoint changes.
+    - No model downloads.
+    - Visual effort is a capture/movement heuristic only, not a clinical articulation score.
+
+- **2026-04-29: Added pre-recorded video upload workflow for safer demo processing**
+  - Finding:
+    - Browser live mic capture remains unstable for demo-quality prompted speech practice.
+    - Existing backend already decoded video frames from `video_file`, but `/api/inference/multimodal/upload` still required a separate WAV `audio_file`.
+    - The safer path is to upload a short recorded attempt video containing face/lips and audio, then process it locally.
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/backend/routes/inference_routes.py`
+    - `app/backend/services/media_decode.py`
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/backend/services/video_preprocess.py`
+  - Existing support:
+    - Video/lip preprocessing from uploaded WebM/MP4/MOV-like files already existed through OpenCV + MediaPipe.
+    - Single-file video upload did not already work for full inference because audio extraction from the media file was missing.
+  - Backend changes:
+    - `app/backend/services/media_decode.py` now has local PyAV-based audio extraction from uploaded media bytes.
+    - Extracted media audio is converted to mono 16 kHz float32 for the existing CTC audio branch.
+    - Extracted audio is encoded as temporary WAV bytes for the existing local faster-whisper helper.
+    - `compute_audio_quality_summary` adds RMS, peak, low-energy, and duration diagnostics.
+    - `POST /api/inference/multimodal/upload` now accepts:
+      - existing `audio_file` WAV plus `video_file`
+      - or one `video_file` only
+    - Successful single-video inference returns `mode=upload_recorded_video_inference`.
+    - CTC audio/video/fusion model logic was not changed.
+    - Dual free/target-aware ASR safety behavior is preserved.
+  - Frontend changes:
+    - `SynchronizedCaptureTest.jsx` now includes `Upload recorded attempt video`.
+    - The recorded upload uses the current expected phrase, fusion parameters, and `Run prompted pretrained ASR scoring` checkbox.
+    - The same Prompted Speech-Practice Scoring panel, best-unbiased logic, diagnostics, evaluation log, and CSV/JSON export path are reused.
+    - Backend upload response now shows audio decode diagnostics, including extracted audio duration, RMS, low-energy percent, and decode backend.
+    - `app/index.html` cache-bust marker updated to `recorded-video-upload-20260429-01`.
+  - Validation commands:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/services/media_decode.py app/backend/routes/inference_routes.py`
+    - `.\app\backend\venv\Scripts\python.exe -c "import app.backend.main; print('IMPORT_OK')"`
+    - media audio extraction smoke test on `legacy_archive/revoice_legacy_20260424_184708/amac_web/temp_stream.webm`
+    - single-video upload smoke test on the same WebM fixture
+    - single-video upload smoke test with `enable_pretrained_asr=true`
+    - existing WAV + WebM upload smoke test
+    - `rg -n "32|28|remap|fold|class" app/backend/inference.py`
+    - `vite --version`
+  - Test results:
+    - Py compile passed.
+    - App import passed; existing checkpoints loaded but were not modified.
+    - Single-video upload returned `status=200`, `mode=upload_recorded_video_inference`.
+    - Extracted audio diagnostics from the WebM fixture:
+      - duration `1.98s`
+      - RMS `0.0012717511`
+      - low-energy percent `0.6407828283`
+      - extraction source `video_file_audio_track`
+      - decode backend `pyav`
+    - Video diagnostics from the same fixture:
+      - processed frames `40`
+      - lip detections `40`
+    - Normal `audio_transcript`, `video_transcript`, and `fused_transcript` fields were present.
+    - With prompted ASR enabled, `pretrained_asr_decode_mode=dual_basic_and_target_aware` was present.
+    - Existing WAV + WebM upload still returned `mode=upload_multimodal_inference`.
+    - The expected 32-to-28 warning remained present.
+    - Vite remains unavailable on PATH (`VITE_UNAVAILABLE`).
+  - Not tested:
+    - Manual browser file-picker flow.
+    - Manual CSV/JSON export after recorded-video upload.
+    - User-recorded MP4/MOV with a fresh target phrase.
+  - Recommended demo workflow:
+    - Display target phrase.
+    - Record a short phone/Windows-camera/voice-recorder-style video with face/lips visible and audio present.
+    - Upload it through `Upload recorded attempt video`.
+    - Use Best Unbiased Recognized Attempt as the main score.
+    - Treat target-aware ASR only as the assisted check.
+
+- **2026-04-29: Added browser cache-bust marker for dual-decode prompted ASR UI**
+  - Browser validation finding:
+    - Backend returned `pretrained_asr_decode_mode=dual_basic_and_target_aware`.
+    - Prompted Speech-Practice Scoring UI still showed the old single `Pretrained ASR` row.
+    - UI still used target-aware compatibility fields as `best_prompted_source=pretrained_asr` with similarity `1.0000`.
+    - This was unsafe because target-aware ASR can overmatch the displayed phrase during negative controls.
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/pretrained_asr_fallback_audit_20260429.md`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/index.html`
+  - Files modified:
+    - `app/index.html`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Frontend fix:
+    - `app/index.html` now loads:
+      - `frontend/SynchronizedCaptureTest.jsx?v=dual-asr-safety-20260429-02`
+    - `SynchronizedCaptureTest.jsx` visibly displays:
+      - `Prompted ASR UI safety version: dual-asr-safety-20260429-02`
+    - Backend Upload Response now labels legacy compatibility transcript fields as debug only.
+    - Static source still contains the corrected prompted scoring rows:
+      - `Pretrained ASR, free decode`
+      - `Pretrained ASR, target-aware assisted`
+      - `Best Unbiased Recognized Attempt`
+      - `Assisted target-aware check`
+  - Backend fields confirmed by direct helper:
+    - `pretrained_asr_basic_transcript`
+    - `pretrained_asr_basic_raw_transcript`
+    - `pretrained_asr_basic_decode_options_used`
+    - `pretrained_asr_basic_timing_s`
+    - `pretrained_asr_target_transcript`
+    - `pretrained_asr_target_raw_transcript`
+    - `pretrained_asr_target_decode_options_used`
+    - `pretrained_asr_target_timing_s`
+    - `pretrained_asr_target_prompt_used`
+    - `target_aware_overmatch_risk`
+    - `target_aware_overmatch_warning`
+  - Validation commands:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/services/pretrained_asr_fallback.py app/backend/routes/inference_routes.py`
+    - `.\app\backend\venv\Scripts\python.exe -c "import app.backend.main; print('IMPORT_OK')"`
+    - direct helper positive and available negative-control tests
+    - `rg -n "dual-asr-safety|Pretrained ASR, free decode|Pretrained ASR, target-aware assisted|Best Unbiased Recognized Attempt" app/index.html app/frontend/SynchronizedCaptureTest.jsx`
+    - `rg -n "32|28|remap|fold|class" app/backend/inference.py`
+    - `vite --version`
+  - Test results:
+    - Positive file test on `voice_recorder_take1.wav`, expected `set blue by k nine now`:
+      - free/basic transcript `Add blue by K9 now.`, similarity `0.8636`
+      - target-aware transcript `set blue by k nine now`, similarity `1.0000`
+      - overmatch risk `false`
+    - Available negative-control test on `voice_say1.wav`, displayed expected `set blue by k nine now`:
+      - free/basic transcript `Say Happy Repeatedly.`, similarity `0.1818`
+      - target-aware transcript `set blue by k nine now`, similarity `1.0000`
+      - overmatch risk `true`
+    - `app.backend.main` import passed.
+    - Vite remains unavailable on PATH (`VITE_UNAVAILABLE`).
+  - Manual browser export was not tested.
+  - Next browser validation must confirm the visible UI safety version marker appears before judging the scoring UI.
+
+- **2026-04-29: Separated free ASR from target-aware assisted ASR after negative-control risk finding**
+  - Negative-control browser finding:
+    - Displayed/expected phrase: `set blue by k nine now`
+    - Actual spoken phrase: `red green yellow today`
+    - `pretrained_asr_decode_mode`: `target_aware`
+    - target-aware options included `initial_prompt` and `hotwords` with `set blue by k nine now`
+    - target-aware raw transcript: `set blue by k nine now`
+    - target-aware CER `0.0000`, WER `0.0000`, similarity `1.0000`
+    - target-aware became `best_prompted_source=pretrained_asr`
+  - Conclusion:
+    - Target-aware faster-whisper can overmatch the displayed phrase even when the user says a different phrase.
+    - Target-aware ASR is useful as an assisted hypothesis but unsafe as the sole automatic best recognized attempt.
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/pretrained_asr_fallback_audit_20260429.md`
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Backend changes:
+    - When `enable_pretrained_asr=true` and `expected_phrase` is present, the service now runs dual faster-whisper decode:
+      - free/basic decode with no `initial_prompt` and no `hotwords`
+      - target-aware assisted decode with current `initial_prompt` and `hotwords`
+    - Free/basic decode options:
+      - `language="en"`
+      - `beam_size=5`
+      - `temperature=0.0`
+      - `condition_on_previous_text=False`
+      - `vad_filter=False`
+    - Target-aware assisted decode options:
+      - `language="en"`
+      - `beam_size=5`
+      - `temperature=0.0`
+      - `condition_on_previous_text=False`
+      - `vad_filter=False`
+      - `initial_prompt="This is prompted speech practice. The displayed target phrase is: <expected phrase>"`
+      - `hotwords=<expected phrase>`
+    - New/changed backend fields:
+      - `pretrained_asr_decode_mode="dual_basic_and_target_aware"` when dual decode runs
+      - `pretrained_asr_basic_transcript`
+      - `pretrained_asr_basic_raw_transcript`
+      - `pretrained_asr_basic_decode_options_used`
+      - `pretrained_asr_basic_timing_s`
+      - `pretrained_asr_target_transcript`
+      - `pretrained_asr_target_raw_transcript`
+      - `pretrained_asr_target_decode_options_used`
+      - `pretrained_asr_target_timing_s`
+      - `pretrained_asr_target_prompt_used`
+      - `target_aware_overmatch_risk`
+      - `target_aware_overmatch_warning`
+    - Backward-compatible `pretrained_asr_transcript` remains mapped to target-aware assisted output in dual mode, but frontend no longer treats it as an unbiased recognized attempt.
+    - Overmatch risk thresholds:
+      - target-aware similarity `>= 0.9`
+      - free/basic similarity `<= 0.6`
+  - Frontend changes:
+    - Prompted scoring now has separate rows:
+      - `Pretrained ASR, free decode`
+      - `Pretrained ASR, target-aware assisted`
+    - Automatic best result is now `best_unbiased_source`, using only:
+      - CTC audio
+      - video/lip
+      - fused
+      - pretrained ASR free decode
+    - Target-aware result appears in a separate `Assisted target-aware check` area.
+    - Added strong warning when overmatch risk is true:
+      - `Target-aware ASR matched the displayed phrase, but free ASR did not. Treat this as a prompt-assisted hypothesis, not confirmation that the phrase was spoken.`
+    - Non-clinical disclaimer remains visible.
+    - Row-level CSV/JSON exports include free decode, target-aware decode, overmatch risk, assisted target similarity, and best-unbiased fields.
+  - Validation commands:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/services/pretrained_asr_fallback.py app/backend/routes/inference_routes.py`
+    - `.\app\backend\venv\Scripts\python.exe -c "import app.backend.main; print('IMPORT_OK')"`
+    - `rg -n "32|28|remap|fold|class" app/backend/inference.py`
+    - `Get-ChildItem C:\Users\shari\Downloads -Filter *.wav`
+    - direct helper smoke test with positive and available negative-control WAVs
+    - `vite --version`
+  - Positive file smoke test:
+    - WAV: `C:\Users\shari\Downloads\voice_recorder_take1.wav`
+    - expected: `set blue by k nine now`
+    - free/basic transcript: `Add blue by K9 now.`
+    - free/basic similarity: `0.8636`
+    - target-aware assisted transcript: `set blue by k nine now`
+    - target-aware assisted similarity: `1.0000`
+    - overmatch risk: `false`
+  - Available-file negative-control smoke test:
+    - WAV: `C:\Users\shari\Downloads\voice_say1.wav`
+    - displayed/expected phrase: `set blue by k nine now`
+    - spoken content is a different available recording previously transcribed as `Say Happy Repeatedly.`
+    - free/basic transcript: `Say Happy Repeatedly.`
+    - free/basic similarity: `0.1818`
+    - target-aware assisted transcript: `set blue by k nine now`
+    - target-aware assisted similarity: `1.0000`
+    - overmatch risk: `true`
+  - Validation results:
+    - Python compile passed.
+    - `app.backend.main` imported successfully; existing checkpoints loaded but were not modified.
+    - `app/backend/inference.py` still contains the unchanged 32-to-28 audio-logit remap warning path.
+    - Vite unavailable on PATH (`VITE_UNAVAILABLE`), so no frontend build was run.
+    - CSV/JSON export paths were updated in code but not manually browser-tested.
+  - Preserved behavior:
+    - No training.
+    - No checkpoint changes.
+    - No model downloads.
+    - No changes to `app/backend/inference.py`.
+    - No CTC audio/video/fusion logic changes.
+    - Existing audio/video/fusion fields, alpha controls, diagnostics, imports, exports, and evaluation logs remain.
+
+- **2026-04-29: Added target-aware local decode options for prompted ASR scoring**
+  - Files inspected:
+    - `docs/`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/pretrained_asr_fallback_audit_20260429.md`
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - installed `faster_whisper==1.2.1` signatures via `inspect.signature`
+  - Files modified:
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - API options found in local `WhisperModel.transcribe`:
+    - `language`
+    - `beam_size`
+    - `temperature`
+    - `condition_on_previous_text`
+    - `initial_prompt`
+    - `prefix`
+    - `hotwords`
+  - Decode options used for target-aware prompted scoring when `expected_phrase` is present:
+    - `language="en"`
+    - `beam_size=5`
+    - `temperature=0.0`
+    - `condition_on_previous_text=False`
+    - `initial_prompt="This is prompted speech practice. The displayed target phrase is: <expected phrase>"`
+    - `hotwords=<expected phrase>`
+    - `vad_filter=False`
+  - Deliberately not used:
+    - `prefix`, because it can make output look constrained rather than softly biased.
+  - Backend changes:
+    - Upload route accepts optional `expected_phrase` alongside `enable_pretrained_asr`.
+    - The frontend sends `expected_phrase` only when prompted ASR scoring is enabled.
+    - Service defaults to target-aware decode only when an expected phrase is available.
+    - Basic mode remains available for direct helper comparison.
+    - Added metadata fields:
+      - `pretrained_asr_decode_mode`
+      - `pretrained_asr_decode_options_used`
+      - `pretrained_asr_target_prompt_used`
+      - `pretrained_asr_raw_transcript`
+  - Frontend/export changes:
+    - Prompted scoring panel now shows decode mode, decode options, target prompt, and raw ASR transcript.
+    - Added note: target-aware decode can bias recognition toward the displayed phrase but does not force correctness.
+    - Row-level CSV/JSON exports include:
+      - `pretrained_asr_decode_mode`
+      - `pretrained_asr_decode_options_used`
+      - `pretrained_asr_target_prompt_used`
+      - `pretrained_asr_raw_transcript`
+  - Validation commands:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/services/pretrained_asr_fallback.py app/backend/routes/inference_routes.py`
+    - `.\app\backend\venv\Scripts\python.exe -c "import app.backend.main; print('IMPORT_OK')"`
+    - local `inspect.signature` check for `WhisperModel.__init__` and `WhisperModel.transcribe`
+    - direct helper basic vs target-aware smoke test on `C:\Users\shari\Downloads\voice_recorder_take1.wav`
+    - `vite --version`
+  - Smoke test result against expected `set blue by k nine now`:
+    - basic mode options: `beam_size=1`, `vad_filter=False`
+    - basic transcript: `at blue by k9 now`
+    - basic normalized transcript: `at blue by k nine now`
+    - basic CER `0.0909`, WER `0.1667`
+    - target-aware options: `language=en`, `beam_size=5`, `temperature=0.0`, `condition_on_previous_text=False`, `initial_prompt`, `hotwords`, `vad_filter=False`
+    - target-aware transcript: `set blue by k nine now`
+    - target-aware CER `0.0000`, WER `0.0000`
+  - Validation results:
+    - Python compile passed.
+    - `app.backend.main` imported successfully; existing checkpoints loaded but were not modified.
+    - Vite is unavailable on PATH (`VITE_UNAVAILABLE`), so no frontend build was run.
+  - Preserved behavior:
+    - No training.
+    - No checkpoint changes.
+    - No model download.
+    - No CTC fusion logic changes.
+    - Existing audio/video/fusion fields and diagnostics/sweeps/import/export remain in place.
+  - Scope note:
+    - This is target-aware engineering speech-practice scoring support, not clinical assessment.
+
+- **2026-04-29: Integrated optional faster-whisper prompted speech-practice scoring branch**
+  - Files inspected:
+    - `docs/`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/pretrained_asr_fallback_audit_20260429.md`
+    - `app/backend/tools/pretrained_asr_fallback_audit.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/backend/inference.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/frontend/App.jsx`
+    - `app/index.html`
+  - Files modified/created:
+    - `app/backend/services/pretrained_asr_fallback.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Backend integration:
+    - Added lazy cached-model-only service for `Systran/faster-whisper-base`.
+    - Upload route now accepts optional multipart field `enable_pretrained_asr`.
+    - False/missing flag preserves existing response behavior.
+    - True flag runs current CTC audio/video/fusion first, then runs faster-whisper on the uploaded WAV and adds:
+      - `pretrained_asr_enabled`
+      - `pretrained_asr_status`
+      - `pretrained_asr_backend`
+      - `pretrained_asr_model`
+      - `pretrained_asr_transcript`
+      - `pretrained_asr_timing_s`
+      - `pretrained_asr_warning`
+      - `pretrained_asr_error`
+    - No faster-whisper output is fed into CTC logit fusion.
+    - Cached model lookup found:
+      - `C:\Users\shari\.cache\huggingface\hub\models--Systran--faster-whisper-base\snapshots\ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`
+  - Frontend integration:
+    - Added checkbox: `Run prompted pretrained ASR scoring`.
+    - Added explanatory note that local faster-whisper produces an additional transcript and does not replace CTC fusion.
+    - Added `Prompted Speech-Practice Scoring` panel with expected phrase, CTC audio, video, fused, and pretrained-ASR transcript scoring.
+    - Similarity score is `max(0, 1 - CER)`.
+    - Prompted scoring normalization maps `k9` / `k 9` to `k nine`, removes punctuation, lowercases, and collapses whitespace for scoring only.
+    - Best prompted candidate is selected by lowest CER among available transcripts.
+    - Row-level log/CSV/JSON now includes `pretrained_asr_*` and `best_prompted_*` fields.
+    - Aggregate alpha summary remains fusion-only; prompted ASR scores are row-level only.
+  - Validation commands:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/services/pretrained_asr_fallback.py app/backend/routes/inference_routes.py app/backend/tools/pretrained_asr_fallback_audit.py`
+    - `.\app\backend\venv\Scripts\python.exe -c "from app.backend.services.pretrained_asr_fallback import find_cached_faster_whisper_base_snapshot; print(find_cached_faster_whisper_base_snapshot())"`
+    - direct helper smoke test using `run_pretrained_asr_on_wav_path("C:\Users\shari\Downloads\voice_recorder_take1.wav")`
+    - `.\app\backend\venv\Scripts\python.exe -c "import app.backend.main; print('IMPORT_OK')"`
+    - `.\app\backend\venv\Scripts\python.exe -c "import faster_whisper; print(getattr(faster_whisper, '__version__', 'unknown'))"`
+    - `vite --version`
+  - Validation results:
+    - Python compile passed.
+    - `app.backend.main` imported successfully; existing checkpoints loaded, but no training or checkpoint modification was performed.
+    - `faster_whisper` version is `1.2.1`.
+    - Smoke transcript for `voice_recorder_take1.wav`: `at blue by k9 now`.
+    - Prompted scoring normalization against `set blue by k nine now`: CER `0.0909`, WER `0.1667`.
+    - `vite --version` failed because Vite is not available on PATH (`VITE_UNAVAILABLE`).
+  - Preserved behavior:
+    - No retraining.
+    - No checkpoint changes.
+    - No model overwrite.
+    - No model download command.
+    - Current CTC audio branch, video branch, fused transcript logic, diagnostics, sweeps, imports, and exports are preserved.
+  - Scope note:
+    - This is an engineering speech-practice similarity score, not a clinical assessment.
+
+- **2026-04-29: Installed faster-whisper and tested cached pretrained ASR fallback**
+  - Files inspected/used:
+    - `app/backend/tools/pretrained_asr_fallback_audit.py`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - cached Systran faster-whisper model snapshots under `C:\Users\shari\.cache\huggingface\hub`
+  - Files modified/created:
+    - `app/backend/tools/pretrained_asr_fallback_audit.py`
+    - `docs/pretrained_asr_fallback_availability_after_install_20260429.json`
+    - `docs/pretrained_asr_fallback_test_20260429.json`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Install command:
+    - `.\app\backend\venv\Scripts\python.exe -m pip install faster-whisper --upgrade-strategy only-if-needed`
+  - Package result:
+    - installed `faster-whisper==1.2.1`
+    - required dependencies installed by pip:
+      - `av==17.0.1`
+      - `ctranslate2==4.7.1`
+      - `onnxruntime==1.25.1`
+      - `protobuf==7.34.1`
+    - `pip check` reported no broken requirements.
+  - Tool update:
+    - added `--expected-for PATH=TEXT` to score multiple files with different expected transcripts in one run.
+    - default remains local/offline; no `--allow-download` was used.
+  - Cached model used:
+    - `C:\Users\shari\.cache\huggingface\hub\models--Systran--faster-whisper-base\snapshots\ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66`
+    - `loaded_from_cache=true` for all tested rows.
+  - Test command:
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/pretrained_asr_fallback_audit.py --backend faster_whisper --faster-whisper-model "C:\Users\shari\.cache\huggingface\hub\models--Systran--faster-whisper-base\snapshots\ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66" --expected-for "C:\Users\shari\Downloads\voice_recorder_take1.wav=set blue by k nine now" --expected-for "C:\Users\shari\Downloads\voice_recorder_say_ah_peee.wav=say ah p eee repeatedly" --expected-for "C:\Users\shari\Downloads\voice_say1.wav=say ah p eee repeatedly" --json-out docs/pretrained_asr_fallback_test_20260429.json "C:\Users\shari\Downloads\voice_recorder_take1.wav" "C:\Users\shari\Downloads\voice_recorder_say_ah_peee.wav" "C:\Users\shari\Downloads\voice_say1.wav"`
+  - Test results:
+    - `voice_recorder_take1.wav`: transcript `at blue by k9 now`, CER `0.3181818181818182`, WER `0.5`, runtime `0.9539s`
+    - `voice_recorder_say_ah_peee.wav`: transcript `The app is p.le`, CER `0.6956521739130435`, WER `1.0`, runtime `1.6378s`
+    - `voice_say1.wav`: transcript `Say Happy Repeatedly.`, CER `0.2608695652173913`, WER `0.6`, runtime `0.8538s`
+  - Result:
+    - faster-whisper works locally now using cached models.
+    - Integration is now reasonable only as a feature-flagged transcript-level fallback/diagnostic output.
+    - It is still not a CTC-logit replacement for current `[1,150,28]` fusion.
+  - Preserved behavior:
+    - No training run.
+    - No checkpoint changes.
+    - No backend inference changes.
+    - No model download command.
+    - Current CTC audio branch, video/fusion pipeline, and evaluation tools unchanged.
+
+- **2026-04-29: Pretrained ASR fallback availability audit/prototype added (standalone only, no integration)**
+  - Files inspected:
+    - `docs/`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/audio_training_readiness_audit_20260428.md`
+    - `docs/live_audio_dataset_plan_20260428.md`
+    - `app/backend/inference.py`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/tools/audio_preprocess_ablation.py`
+    - `app/backend/tools/local_mic_audio_audit.py`
+    - `app/backend/tools/live_audio_manifest_tool.py`
+  - Files modified/created:
+    - `app/backend/tools/pretrained_asr_fallback_audit.py`
+    - `docs/pretrained_asr_fallback_audit_20260429.md`
+    - `docs/pretrained_asr_fallback_availability_20260429.json`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added standalone pretrained ASR fallback audit tool.
+    - Tool defaults to local/offline behavior and does not download unless `--allow-download` is explicitly passed.
+    - Tool checks safe backend order:
+      - OpenAI Whisper package and cached `.pt` model
+      - Transformers ASR pipeline with local runnable ASR snapshot
+      - faster-whisper package with local Systran snapshot
+    - Tool can emit transcript, normalized transcript, CER/WER, backend/model metadata, runtime, local/cache status, and unavailable/error rows.
+  - Availability results:
+    - `whisper`: unavailable
+    - `transformers`: available, version `5.6.2`
+    - `torch`: available, version `2.10.0+cpu`
+    - `torchaudio`: available, version `2.10.0+cpu`
+    - `faster_whisper`: unavailable
+  - Local/cache findings:
+    - no cached OpenAI Whisper `.pt` models found in `C:\Users\shari\.cache\whisper`
+    - cached `facebook/wav2vec2-base` found, but it is pretraining architecture and lacks tokenizer/feature extractor files, so it is not a runnable transformers ASR fallback
+    - cached Systran faster-whisper model snapshots found for base, medium.en, small.en, tiny, and tiny.en
+    - faster-whisper snapshots cannot run until the `faster_whisper` package is installed
+  - Commands/checks run:
+    - backend venv inline import availability probe for `whisper`, `transformers`, `torch`, `torchaudio`, `faster_whisper`
+    - local cache scans for OpenAI Whisper, Hugging Face hub, and Torch cache
+    - requested WAV existence checks; all target WAV paths exist
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/pretrained_asr_fallback_audit.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/pretrained_asr_fallback_audit.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/pretrained_asr_fallback_audit.py --availability-only --json-out docs/pretrained_asr_fallback_availability_20260429.json`
+  - Test result:
+    - No pretrained ASR transcription run was performed because no local pretrained ASR backend/model combination is currently runnable.
+  - Preserved behavior:
+    - No training run.
+    - No checkpoint changes.
+    - No backend inference changes.
+    - No dependency installs.
+    - No model downloads.
+    - Current CTC audio branch, video branch, fusion pipeline, and evaluation tools unchanged.
+  - Integration decision:
+    - Do not integrate yet.
+    - If `faster_whisper` is installed later, use the cached Systran snapshots for a local transcript baseline and only consider feature-flagged transcript-level integration after latency/quality testing.
+
+- **2026-04-29: Live audio manifest workflow validated + baseline audit added (tooling/eval/docs only, no training)**
+  - Files inspected:
+    - `docs/`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/audio_training_readiness_audit_20260428.md`
+    - `app/backend/tools/live_audio_manifest_tool.py`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/tools/local_mic_audio_audit.py`
+  - Files modified/created:
+    - `app/backend/tools/live_audio_manifest_tool.py`
+    - `data/live_audio/example_input.csv`
+    - `data/live_audio/manifests/example_manifest.csv`
+    - `data/live_audio/splits/train.csv`
+    - `data/live_audio/splits/dev.csv`
+    - `data/live_audio/splits/eval.csv`
+    - `data/live_audio/manifests/baseline_audit_20260429_003434.json`
+    - `docs/live_audio_dataset_plan_20260428.md`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added optional baseline evaluation support to `live_audio_manifest_tool.py`:
+      - `--baseline-audit <manifest.csv>`
+      - `--limit N`
+    - Baseline audit reuses existing `audio_branch_audit` logic and expected text from manifest rows.
+    - Baseline audit writes `data/live_audio/manifests/baseline_audit_*.json`.
+    - Baseline summary reports mean CER, mean WER, grouped metrics by `source`, and grouped metrics by `phrase_id`.
+    - Added a real example input CSV using available `docs/local_mic_capture_set_blue*.wav` files.
+    - Created `docs/live_audio_dataset_plan_20260428.md` with dataset structure, schema, split strategy, normalization, exact commands, baseline workflow, future fine-tuning connection, and explicit `TRAINING NOT STARTED` status.
+  - Commands/checks run:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/live_audio_manifest_tool.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --init-live-audio-dirs`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --make-manifest-from-csv data/live_audio/example_input.csv --manifest-out data/live_audio/manifests/example_manifest.csv`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --validate-only data/live_audio/manifests/example_manifest.csv`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --split-manifest data/live_audio/manifests/example_manifest.csv --train-ratio 0.5 --dev-ratio 0.25 --eval-ratio 0.25 --seed 1337`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --baseline-audit data/live_audio/manifests/example_manifest.csv --limit 4`
+  - Validation results:
+    - manifest row_count `4`
+    - valid `True`
+    - error_count `0`
+    - warning_count `0`
+    - duplicate_id_count `0`
+    - duplicate_wav_path_count `0`
+  - Split results:
+    - train `2`
+    - dev `1`
+    - eval `1`
+    - manifest_count `4`
+    - split_count `4`
+    - diff_count `0`
+    - eval not empty
+  - Baseline audit results:
+    - output: `data/live_audio/manifests/baseline_audit_20260429_003434.json`
+    - row_count `4`
+    - success_count `4`
+    - failed_count `0`
+    - mean CER `0.9659090909090909`
+    - mean WER `1.0`
+    - `source=local_mic` mean CER `0.9659090909090909`, mean WER `1.0`
+    - `phrase_id=set_blue_by_k_nine_now` mean CER `0.9659090909090909`, mean WER `1.0`
+  - Preserved behavior:
+    - No training run.
+    - No checkpoint changes.
+    - No backend inference changes.
+    - No dependency upgrades.
+    - 32->28 fold shim untouched.
+  - Next recommended step:
+    - Collect a larger labeled live-audio set across source/session conditions, regenerate the manifest/splits, and run baseline audit before deciding whether any fine-tuning experiment is justified.
+
+- **2026-04-29: Live audio manifest preparation CLI added (tooling/docs only, no training)**
+  - Files inspected:
+    - `docs/`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/audio_training_readiness_audit_20260428.md`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/tools/local_mic_audio_audit.py`
+    - `research/AMAC-Project1/data/text_process.py`
+  - Files modified:
+    - `app/backend/tools/live_audio_manifest_tool.py` (new)
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added CLI for live-audio dataset preparation:
+      - `--init-live-audio-dirs`
+      - `--make-manifest-from-csv <csv> --manifest-out <path>`
+      - `--validate-only <manifest.csv>`
+      - `--split-manifest <manifest.csv>`
+      - split options: `--train-ratio`, `--dev-ratio`, `--eval-ratio`, `--seed`
+    - Created the expected live-audio directory structure:
+      - `data/live_audio/raw/`
+      - `data/live_audio/manifests/`
+      - `data/live_audio/splits/`
+    - Manifest output schema:
+      - `id,wav_path,text,normalized_text,source,phrase_id,speaker_tag,capture_date,notes`
+    - Normalization is explicit 28-class text normalization:
+      - lowercase `a-z` plus spaces only
+      - non-letter runs become spaces
+      - whitespace is collapsed
+    - Validation checks:
+      - required columns
+      - existing WAV file paths
+      - non-empty text
+      - normalized text only `a-z` plus space
+      - duplicate `id` and duplicate resolved `wav_path`
+    - Split generation:
+      - deterministic seeded shuffle
+      - writes `train.csv`, `dev.csv`, and `eval.csv`
+      - eval receives at least one row when rows exist
+  - Commands/checks run:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/live_audio_manifest_tool.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/live_audio_manifest_tool.py --init-live-audio-dirs`
+  - Preserved behavior:
+    - No training run.
+    - No checkpoint changes.
+    - No backend inference changes.
+    - No dependency upgrades.
+    - 32->28 fold shim untouched.
+
+- **2026-04-28: Audio training-readiness audit for domain adaptation (planning/docs only, no training)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/backend/inference.py`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/tools/audio_preprocess_ablation.py`
+    - `app/backend/tools/local_mic_audio_audit.py`
+    - `research/AMAC-Project1/train_audio.py`
+    - `research/AMAC-Project1/training/train_audio.py`
+    - `research/AMAC-Project1/training/finetune_personal.py`
+    - `research/AMAC-Project1/utils/audio_model.py`
+    - `research/AMAC-Project1/utils/audio_dataset.py`
+    - `research/AMAC-Project1/models/audio_model.py`
+    - `research/AMAC-Project1/prep_torgo.py`
+    - `research/AMAC-Project1/data/text_process.py`
+    - `research/AMAC-Project1/data/dataset.py`
+    - `research/AMAC-Project1/data/collate.py`
+    - `research/AMAC-Project1/PLAN.md`
+    - `research/AMAC-Project1/overnight_log.txt`
+    - `research/AMAC-Project1/requirements.txt`
+  - Files modified:
+    - `docs/audio_training_readiness_audit_20260428.md` (new)
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Commands/checks run:
+    - `rg --files research/AMAC-Project1/data`
+    - `rg --files -g "*.pt" -g "*.pth" -g "*.ckpt" research/AMAC-Project1`
+    - `rg -n "audio_model_full.pt|DysarthricWav2Vec2|Wav2Vec2ForCTC|torgo_manifest|encoded_transcript|CTCLoss|wer|cer|val" research/AMAC-Project1 -S`
+    - `.\app\backend\venv\Scripts\python.exe -c "<csv manifest schema/row summary>"`
+    - `.\app\backend\venv\Scripts\python.exe -c "<audio_model_full.pt head-shape inspection>"`
+    - `Get-Date -Format "yyyy-MM-dd HH:mm:ss zzz"`
+  - Key findings:
+    - Most likely source of current checkpoint is `research/AMAC-Project1/train_audio.py` (Wav2Vec2 path writing `audio_model_full.pt`).
+    - `audio_model_full.pt` LM head is 32-class (`[32,768]`), while runtime contract is 28-class.
+    - Runtime currently handles mismatch via fold shim in `app/backend/inference.py`, folding extra classes into blank.
+    - No dedicated audio fine-tune script found; available fine-tune script is video-only.
+    - Multiple manifest schemas coexist; audio adaptation pipeline is not yet unified.
+    - Current primary audio training script does not include explicit dev CER/WER loop.
+  - Decision status:
+    - **Do not train yet.**
+  - Why:
+    - Domain adaptation is plausible, but live-data schema/splits/eval gates are not yet hardened for safe fine-tune.
+  - Next recommended step:
+    - Build manifest-unification + deterministic split-generation tooling for live audio adaptation first, then define objective train/no-train gate criteria.
+
+- **2026-04-28: Local microphone recording + audio-branch audit CLI added (tooling/docs only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/inference.py`
+  - Files modified:
+    - `app/backend/tools/local_mic_audio_audit.py` (new)
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/local_mic_audio_audit_sync_capture_latest_20260428.json` (generated)
+  - What changed:
+    - Added standalone CLI:
+      - `app/backend/tools/local_mic_audio_audit.py`
+    - Recorder backend probing without installs:
+      - `sounddevice` available
+      - `pyaudio` unavailable
+    - Added recording and audit options:
+      - `--duration`, `--sample-rate`, `--device`, `--list-devices`
+      - `--expected-text`, `--json-out`, `--wav-out`
+      - `--audit-only <wav_path>`, `--torch-device`
+    - Recording behavior:
+      - uses `sounddevice` when available
+      - prefers mono; falls back to stereo capture and downmixes to mono if needed
+      - saves PCM WAV (default `docs/local_mic_capture_latest.wav`)
+    - Audit behavior:
+      - reuses existing `audio_branch_audit` inference path (decode/resample/preprocess/model/fold/decode/CER-WER)
+      - preserves existing backend inference behavior and 32->28 fold shim.
+    - Console output:
+      - prints concise summary:
+        - saved WAV path
+        - duration
+        - decoded RMS
+        - decoded low-energy percent
+        - transcript
+        - CER/WER
+        - warnings
+  - Commands/checks run:
+    - `.\app\backend\venv\Scripts\python.exe -c "import importlib.util; print('sounddevice', bool(importlib.util.find_spec('sounddevice'))); print('pyaudio', bool(importlib.util.find_spec('pyaudio')))"` -> `sounddevice True`, `pyaudio False`
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/local_mic_audio_audit.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/local_mic_audio_audit.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/local_mic_audio_audit.py --list-devices`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/local_mic_audio_audit.py --audit-only "C:\Users\shari\Downloads\sync_capture_latest.wav" --expected-text "set blue by k nine now" --json-out docs/local_mic_audio_audit_sync_capture_latest_20260428.json`
+  - Test result snapshot:
+    - `--list-devices` succeeded and enumerated local input devices.
+    - `--audit-only` on existing browser WAV reproduced known weak result:
+      - transcript `wi`
+      - CER `0.9545`
+      - WER `1.0`
+      - decoded RMS `0.012817`
+      - decoded low-energy `0.78216`
+      - expected 32->28 fold warning present
+  - Recording test status:
+    - No live scripted recording run in this step; manual local recording test required.
+  - Decision status:
+    - Training remains not justified.
+  - Next recommended step:
+    - Run manual non-browser local mic recordings with this tool and compare against browser WAV audits to isolate browser-pipeline vs mic/device causes.
+
+- **2026-04-28: Audio warning refinement + Browser-default-vs-Raw guidance update (frontend/docs only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Refined activity warning logic:
+      - if `active_bin_count === 0`:
+        - `No activity bin reached the speech-energy threshold; microphone signal may be too weak, suppressed, or incorrectly captured.`
+      - if `active_bin_count > 0` and `<= 3`:
+        - `Speech energy appears concentrated in only a small part of the capture window.`
+    - Refined mode-aware suppression/gating guidance:
+      - when in Browser default mode, guidance can suggest trying raw mode.
+      - when already in Raw mic mode, warning now states:
+        - `Raw mic mode did not guarantee stronger signal. Compare against Browser default for this device.`
+    - Added guidance note near capture-mode selector:
+      - `On this machine, Browser default currently produced stronger audio than Raw mic mode. Raw mode is diagnostic, not automatically better.`
+    - Added channel-count mismatch note in Audio Track Settings:
+      - shown when actual `channelCount` differs from requested value:
+      - `Browser returned channelCount={actual}; requested channelCount={requested}.`
+  - Validation context recorded:
+    - Browser default (manual run) remained stronger than raw mode on this device.
+    - Raw mode showed lower RMS and `active_bin_count=0` in supplied validation.
+  - Commands/checks run:
+    - `Get-Content` / `rg` inspections on active frontend/docs files.
+    - `vite --version` -> `VITE_UNAVAILABLE` (vite executable not found).
+  - Preserved behavior:
+    - No getUserMedia constraint changes in this refinement pass.
+    - Upload payload and backend inference behavior unchanged.
+    - Raw mode and Browser default mode both preserved.
+    - Existing diagnostics/timeline/exports/sweeps/import/export/aggregate/download flows preserved.
+  - Decision status:
+    - Current recommendation for this machine: use Browser default.
+    - Training remains not justified.
+
+- **2026-04-28: Audio capture mode control + raw-mic constraints + activity timeline diagnostics added (frontend/docs only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added `Audio capture mode` selector:
+      - `Browser default`
+      - `Raw mic / no processing`
+    - Raw mode requests:
+      - `echoCancellation=false`
+      - `noiseSuppression=false`
+      - `autoGainControl=false`
+      - `channelCount=1`
+    - Added safe fallback to browser-default audio constraints if raw request fails (capture does not hard-fail on unsupported constraints).
+    - Added actual audio track settings diagnostics via `getSettings()`:
+      - `audio_track_echo_cancellation`
+      - `audio_track_noise_suppression`
+      - `audio_track_auto_gain_control`
+      - `audio_track_sample_rate`
+      - `audio_track_channel_count`
+      - `audio_track_device_id_masked` (masked only; no full device ID exposure)
+    - Added audio activity timeline diagnostics:
+      - split PCM into `10` bins
+      - per bin: `RMS`, `peak_abs`, `low_energy_percent`
+      - summary: `active_bin_count`, `max_bin_rms`, `min_bin_rms`, `first_active_bin`, `last_active_bin`
+    - Added timeline warnings:
+      - concentrated energy (`active_bin_count <= 3`)
+      - likely browser gating/suppression when most bins remain high low-energy.
+    - Added new row-level evaluation fields and CSV/JSON export columns for:
+      - capture mode/effective mode/fallback reason
+      - audio track settings
+      - activity timeline summary + warnings
+  - Commands/checks run:
+    - `Get-Content` / `rg` inspections on active frontend/docs files.
+    - `vite --version` -> `VITE_UNAVAILABLE` (vite executable not found).
+  - Preserved behavior:
+    - Start/stop capture flow preserved.
+    - Auto-stop preserved.
+    - Upload behavior and payload preserved.
+    - Download latest WAV/WebM preserved.
+    - Existing audio quality diagnostics preserved.
+    - Sweeps/import/export/aggregate tools preserved.
+    - Backend inference behavior unchanged.
+  - Decision status:
+    - This is a capture-quality observability change, not a model fix.
+    - Training remains not justified.
+
+- **2026-04-28: Frontend browser-audio quality diagnostics + warning thresholds added (frontend/docs only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/audio_branch_browser_vs_torgo_analysis_20260428.md`
+    - `docs/audio_preprocess_ablation_browser_20260428.md`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added browser PCM quality diagnostics immediately after synchronized WAV generation.
+    - Added diagnostics panel fields:
+      - duration seconds, sample rate, sample count
+      - min/max/mean/RMS/peak abs
+      - low-energy percent (`abs<=0.001`)
+      - near-clipping percent (`abs>=0.98`)
+    - Added status badge next to WAV/WebM size line:
+      - `Good`, `Quiet`, `Too much silence`, `Clipping risk`, `No audio`
+    - Added warning thresholds/messages:
+      - `RMS < 0.03`
+      - `low_energy_percent > 0.50`
+      - `peak_abs < 0.1`
+      - `near_clipping_percent > 0.01`
+    - Added recommendation note in diagnostics:
+      - target RMS `~0.05-0.07`, low-energy `<~0.30` based on TORGO comparison.
+    - Added new row-level log/export fields:
+      - `audio_pcm_duration_s`
+      - `audio_pcm_min`
+      - `audio_pcm_max`
+      - `audio_pcm_mean`
+      - `audio_pcm_rms`
+      - `audio_pcm_peak_abs`
+      - `audio_pcm_low_energy_threshold`
+      - `audio_pcm_low_energy_percent`
+      - `audio_pcm_near_clipping_threshold`
+      - `audio_pcm_near_clipping_percent`
+      - `audio_quality_status`
+      - `audio_quality_warnings`
+  - Commands/checks run:
+    - `Get-Content` / `rg` inspections on frontend/docs files.
+    - `vite --version` -> `VITE_UNAVAILABLE` (vite executable not found).
+  - Preserved behavior:
+    - No upload payload changes.
+    - No backend inference changes.
+    - No model/checkpoint changes.
+    - Existing capture, sweep, import/export, aggregate summary, auto-stop, and WAV/WebM download behavior preserved.
+  - Training/runtime-change decision:
+    - Training remains not justified.
+    - This change is a capture-quality visibility aid, not a runtime model fix.
+
+- **2026-04-28: Offline browser-audio preprocessing ablation completed (tooling/docs only, no runtime behavior change)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/inference.py`
+    - `research/AMAC-Project1/utils/multimodal_contracts.py`
+    - `docs/audio_branch_audit_torgo_subset_20260428.json`
+    - `docs/audio_branch_audit_browser_5takes_loud_20260428.json`
+  - Files modified/generated:
+    - `app/backend/tools/audio_preprocess_ablation.py` (new)
+    - `docs/audio_preprocess_ablation_browser_20260428.json` (generated)
+    - `docs/audio_preprocess_ablation_browser_20260428.md` (generated)
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added dedicated offline ablation CLI for browser WAVs with variant-level preprocessing tests and audio-only CER/WER scoring.
+    - Kept runtime inference path unchanged (`app/backend/inference.py` untouched).
+    - Ran ablation on requested browser files (`take1, take3, take4, take5`; `take2` missing).
+    - Produced machine-readable and markdown reports in `docs/`.
+  - Commands run:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/audio_preprocess_ablation.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_preprocess_ablation.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_preprocess_ablation.py --device cpu --json-out docs/audio_preprocess_ablation_browser_20260428.json --md-out docs/audio_preprocess_ablation_browser_20260428.md`
+  - Variants tested:
+    - `current_runtime`
+    - `no_standardization`
+    - `simple_global_zscore`
+    - `rms_gain_0.03_then_runtime`
+    - `rms_gain_0.05_then_runtime`
+    - `rms_gain_0.07_then_runtime`
+    - `peak_normalize_then_runtime`
+    - `trim_leading_silence_0.001_then_runtime`
+    - `trim_leading_silence_0.003_then_runtime`
+    - `trim_leading_silence_0.005_then_runtime`
+    - `voiced_segment_centering_then_runtime`
+  - Key results:
+    - `44/44` rows succeeded.
+    - baseline `current_runtime`: mean CER `0.9318`, mean WER `1.0000`.
+    - best mean CER variant: `trim_leading_silence_0.005_then_runtime` with mean CER `0.8523`.
+    - best mean WER: tie across all variants at `1.0000`.
+    - no material improvement flag at configured threshold (`abs delta >= 0.1`).
+  - Interpretation:
+    - Offline preprocessing variants gave only limited CER movement and no WER improvement.
+    - Browser-audio failure remains unresolved by preprocessing-only tweaks on this small set.
+  - Runtime-change/training decision:
+    - Runtime preprocessing change is not yet justified from this ablation alone.
+    - Training is still not justified.
+  - Next recommended step:
+    - Expand browser sample count (10-20 controlled captures), rerun ablation, then decide whether a controlled runtime A/B preprocessing trial is warranted.
+
+- **2026-04-28: Browser WAV vs TORGO subset comparison completed; preprocessing sensitivity flagged (analysis/docs only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/audio_branch_audit_torgo_subset_20260428.json`
+    - `docs/audio_branch_audit_browser_sync_capture_latest_20260428.json`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/inference.py`
+    - `research/AMAC-Project1/utils/multimodal_contracts.py`
+    - `app/backend/services/media_decode.py`
+  - Files modified/generated:
+    - `docs/audio_branch_browser_vs_torgo_analysis_20260428.json`
+    - `docs/audio_branch_browser_vs_torgo_analysis_20260428.md`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Ran direct comparison analysis between TORGO subset audit and browser WAV audit using existing JSON outputs.
+    - Added reproducible derived comparison artifact (`.json`) and narrative analysis report (`.md`).
+    - Confirmed no need to modify `audio_branch_audit.py` for this comparison; required metrics were already present.
+  - Commands run:
+    - `Get-Content` inspections for docs/json/code files.
+    - Inline Python (backend venv) to compute metric distributions/outlier stats from existing audit JSON files.
+    - Inline Python (backend venv) to write:
+      - `docs/audio_branch_browser_vs_torgo_analysis_20260428.json`
+    - `rg` line checks for preprocessing paths and audit code usage.
+  - Key findings:
+    - Browser WAV is a strong outlier on decoded low-energy ratio (`0.78216`, above TORGO max `0.28999`).
+    - Browser decoded RMS/std are low vs TORGO central tendency (about 5th percentile; RMS ~`0.178x` TORGO median).
+    - Browser preprocessed min/max are extreme (`-10.885/+10.841`) beyond TORGO extrema, while preprocessed RMS/std are not outliers.
+    - 32->28 fold behavior remains normal (`[1,150,32] -> [1,150,28]`).
+    - Likeliest issue mix: capture energy/timing + preprocessing sensitivity under sparse/low-energy input, not checkpoint breakage.
+  - Training decision:
+    - Retraining is still not justified by current evidence.
+  - Next recommended step:
+    - Run a small controlled set of browser captures (5-10), audit each WAV, and repeat this distribution comparison before proposing any runtime preprocessing change.
+
+- **2026-04-28: Small TORGO batch audio audit run + browser WAV/WebM download buttons added (frontend + docs + audit artifact)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/backend/tools/audio_branch_audit.py`
+    - `app/backend/inference.py`
+    - `app/backend/routes/inference_routes.py`
+    - `app/backend/services/media_decode.py`
+    - `research/AMAC-Project1/utils/multimodal_contracts.py`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/audio_branch_audit_torgo_subset_20260428.json` (generated diagnostic output)
+  - What changed:
+    - Ran existing multi-file-capable `audio_branch_audit.py` on a labeled TORGO subset (no script changes needed; batch mode already existed through multiple positional WAV inputs).
+    - Added download actions inside local capture diagnostics in active frontend:
+      - `Download latest WAV` -> `sync_capture_latest.wav`
+      - `Download latest WebM` -> `sync_capture_latest.webm`
+    - Kept capture, upload, sweep, import/export, and fusion-control behavior unchanged.
+  - Tests/checks run:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/audio_branch_audit.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_branch_audit.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_branch_audit.py --device cpu --expected-from-prompts --json-out docs/audio_branch_audit_torgo_subset_20260428.json <20 prompt-labeled F01 Session1 wav paths>`
+    - `vite --version` -> `VITE_UNAVAILABLE` (no dependency installation attempted)
+    - Active-path inspection:
+      - `app/index.html`
+      - `app/frontend/App.jsx`
+      - `app/frontend/SynchronizedCaptureTest.jsx`
+  - TORGO subset result summary:
+    - files: `20`, success: `20`, failed: `0`
+    - mean CER: `0.14647`, median CER: `0.00000`
+    - mean WER: `0.28714`, median WER: `0.00000`
+    - fold behavior stable:
+      - before fold: `1x150x32`
+      - after fold: `1x150x28`
+    - formatting-related mismatch pattern seen in `3` rows (`0001.wav`, `0002.wav`, `0004.wav`), with additional genuine recognition failures on harder long-phrase rows.
+  - Training decision:
+    - Training is still not justified by current evidence.
+    - Next gate is direct browser-WAV-vs-TORGO comparison using exported `sync_capture_latest.wav` audits.
+  - What was not tested:
+    - No live browser execution test for the new download buttons in this step.
+    - No claim of browser WAV quality validation yet.
+
+- **2026-04-28: Audio branch model I/O audit tool added (backend tool + docs, no inference behavior change)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/backend/routes/inference_routes.py`
+    - `app/backend/inference.py`
+    - `app/backend/services/media_decode.py`
+    - `research/AMAC-Project1/utils/multimodal_contracts.py`
+  - Files modified:
+    - `app/backend/tools/audio_branch_audit.py`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/audio_branch_audit_0001_no_expected.json` (generated diagnostic output)
+    - `docs/audio_branch_audit_0001_with_expected.json` (generated diagnostic output)
+  - What changed:
+    - Added standalone local audit script:
+      - `app/backend/tools/audio_branch_audit.py`
+    - Script supports:
+      - one-or-more WAV inputs via CLI
+      - optional expected transcript (`--expected-text` or `--expected-from-prompts`)
+      - backend-consistent WAV decode path (`decode_wav_bytes_to_float32_mono`)
+      - backend-consistent audio preprocessing length contract (`48080`)
+      - audio-only model inference
+      - 32->28 compatibility fold using same backend shim logic
+      - greedy CTC decode and token IDs
+      - per-file JSON diagnostics (`--json-out`)
+      - bounded discovery mode for WAV/manifests (`--discover`)
+    - Updated handoff docs with:
+      - exact commands used
+      - discovery findings for local WAV/prompt/manifest paths
+      - single-file audit snapshot and interpretation
+      - explicit recommendation to continue diagnostics before retraining decisions
+  - Why this changed:
+    - Needed a reproducible local engineering audit to isolate audio branch runtime I/O consistency issues without retraining or changing production inference behavior.
+  - Tests/checks run:
+    - `.\app\backend\venv\Scripts\python.exe -m py_compile app/backend/tools/audio_branch_audit.py`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_branch_audit.py --help`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_branch_audit.py --discover --discover-limit 8 --discover-max-depth 8 --discover-max-dirs 600`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_branch_audit.py research/AMAC-Project1/data/raw_torgo/F/F01/Session1/wav_arrayMic/0001.wav --device cpu --json-out docs/audio_branch_audit_0001_no_expected.json`
+    - `.\app\backend\venv\Scripts\python.exe app/backend/tools/audio_branch_audit.py research/AMAC-Project1/data/raw_torgo/F/F01/Session1/wav_arrayMic/0001.wav --device cpu --expected-from-prompts --json-out docs/audio_branch_audit_0001_with_expected.json`
+    - Environment caveat check:
+      - `python app/backend/tools/audio_branch_audit.py research/AMAC-Project1/data/raw_torgo/F/F01/Session1/wav_arrayMic/0001.wav --device cpu`
+      - result: `ModuleNotFoundError: No module named 'transformers'` (system python), so backend venv is required for full audit inference.
+  - Key findings:
+    - Runtime shape contracts on tested sample are consistent:
+      - logits before fold: `[1,150,32]`
+      - logits after fold: `[1,150,28]`
+      - preprocessed sample length: `48080`
+    - 32->28 fold warning is expected and should remain.
+    - Discovery found local labeled WAV candidates and manifest files under `research/AMAC-Project1/data/...`.
+    - On one labeled TORGO sample (`0001.wav`), audio-only decode was not obviously broken:
+      - transcript: `say ahpeee repeatedly`
+      - expected from prompt: `[say Ah-P-Eee repeatedly]`
+      - CER `0.08696`, WER `0.6000`
+    - No concrete inference-path bug was identified in this single-file audit.
+  - What was not tested:
+    - No frontend/browser/mic/camera execution in this step.
+    - No long multi-file benchmark run (intentionally avoided).
+    - No checkpoint/training modifications.
+  - Current risks:
+    - Single-file labeled result is insufficient to conclude broad audio quality behavior.
+    - Browser-captured WAV distribution mismatch vs dataset WAVs is still unproven.
+    - System `python` environment is missing `transformers` for full inference path.
+  - Next recommended step:
+    - Run this audit script on a small labeled TORGO subset plus exported browser WAV captures, compare waveform/preprocess/logit/metric patterns, and only then decide whether deeper model-quality work (or retraining) is justified.
+
+- **2026-04-28: Recommended fusion preset communication updated from 5-take aggregate evidence (frontend + docs)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Updated fusion preset communication in active frontend:
+      - video-heavy preset is now labeled as recommendation:
+        - `Recommended / Video-heavy (alpha=0.2)`
+      - added note near fusion controls:
+        - `Current 5-take aggregate suggests alpha=0.2 has the best mean CER. This is provisional and should be re-evaluated with more phrases/speakers.`
+    - Preserved existing balanced/default option and all existing controls/behavior.
+    - Added latest 5-take merged aggregate evidence to handoff docs:
+      - `successful rows grouped: 30 across 6 alpha values`
+      - `count=5` per alpha
+      - best mean fused CER at `alpha=0.2`
+      - best mean fused WER tie at `alpha=0.0` and `alpha=0.1`
+    - Updated provisional recommendation wording in docs:
+      - evaluation preset: `alpha=0.2, tau_a=1.0, tau_v=1.0, beta_a=0.0, beta_v=0.0`
+      - explicit warning that `alpha=0.5` remains poor and should not be demo/evaluation default.
+      - explicit reminder that this is not final model calibration.
+    - Updated next recommended step in handoff:
+      - collect more phrase-level data across captures/speakers or start focused model-quality bottleneck investigation.
+  - Why this changed:
+    - UI needed to reflect current aggregate calibration evidence without altering backend defaults or inference contracts.
+  - Tests/checks run:
+    - Static inspection of active frontend path and docs.
+    - `rg` verification for updated preset labels/note and existing control presence.
+    - Vite availability check:
+      - `VITE_UNAVAILABLE` in current environment.
+    - No dependency installation attempted.
+  - What was not tested:
+    - No browser execution in this step.
+    - No runtime capture/sweep verification in this step.
+  - Current risks:
+    - Recommendation is provisional and capture/speaker sensitive.
+    - WER remains coarse and should not be primary optimization signal at current scale.
+  - Next recommended step:
+    - Run manual browser validation to confirm new labeling/note render correctly and continue accumulating phrase-level aggregate evidence.
+
+- **2026-04-28: Row-level evaluation JSON import/merge for cross-session aggregate analysis (frontend-only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added `Import Evaluation JSON` control near row-level export controls.
+    - Added row-level evaluation JSON import handling for one or more files.
+    - Added file validation:
+      - JSON root must be an array of objects.
+      - row-level rows must be importable evaluation rows (`alpha` plus status or transcript/metric fields).
+    - Added explicit aggregate-import rejection:
+      - `This looks like an aggregate export, please import row-level evaluation JSON.`
+    - Imported rows now merge into in-memory evaluation log with markers:
+      - `source: "imported"`
+      - `imported: true`
+    - Added dedupe behavior using requested key:
+      - `timestamp + alpha + expected_phrase + fused_transcript`
+    - Added import status panel showing:
+      - files imported
+      - rows added
+      - rows skipped (duplicates/invalid)
+      - file-level errors
+    - Preserved behavior:
+      - manual upload and sweeps
+      - row-level CSV/JSON export
+      - aggregate summary and aggregate CSV/JSON export
+      - auto-stop and diagnostics
+  - Why this changed:
+    - Current aggregate was session-only; import/merge enables cross-session aggregation without backend persistence.
+  - Calibration context updated:
+    - Latest validated 2-take aggregate export showed:
+      - count=`2` per alpha
+      - alpha=0.5 still poor (`mean_fused_CER=0.6136`)
+      - useful region remains around alpha `0.0-0.3`, with provisional recommendation still centered on `0.2-0.3`
+      - exact best alpha can vary by session.
+  - Tests/checks run:
+    - Static inspection of active frontend path and component wiring.
+    - `rg` checks for import handlers, aggregate rejection message, status panel, and control labels.
+    - Vite availability check:
+      - `VITE_UNAVAILABLE` in current environment.
+    - No dependency installation attempted.
+  - What was not tested:
+    - No live browser execution of import/merge interaction in this step.
+    - No runtime file-input/manual import validation in this step.
+  - Current risks:
+    - Import and dedupe are client-side and session-local unless exports are saved externally.
+    - Simple dedupe key may not collapse all near-duplicate semantic rows.
+  - Next recommended step:
+    - Perform manual browser test for import/merge workflow, aggregate-import rejection behavior, and post-import aggregate/export correctness.
+
+- **2026-04-28: Cross-capture aggregate alpha summary + aggregate export added (frontend-only)**
+  - Files inspected:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added session-scoped cross-capture aggregate summary in active component:
+      - groups successful log rows by `alpha`
+      - computes per-alpha:
+        - `count`
+        - `mean_fused_CER`
+        - `mean_fused_WER`
+        - `min_fused_CER`
+        - `max_fused_CER`
+        - `mean_audio_CER`
+        - `mean_video_CER`
+        - `mean_total_s`
+      - ignores failed rows (`status != ok`) and ignores missing/non-numeric metric values in aggregate means.
+    - Added best-alpha labeling in aggregate panel:
+      - best alpha(s) by mean fused CER
+      - best alpha(s) by mean fused WER
+      - explicit tie-group indication when multiple best alphas are present.
+    - Added aggregate export actions:
+      - `Export Aggregate CSV`
+      - `Export Aggregate JSON`
+      - exported fields:
+        - `alpha`
+        - `count`
+        - `mean_fused_CER`
+        - `mean_fused_WER`
+        - `min_fused_CER`
+        - `max_fused_CER`
+        - `mean_audio_CER`
+        - `mean_video_CER`
+        - `mean_total_s`
+    - Preserved existing row-level exports (`Export CSV`, `Export JSON`) and existing capture/sweep/custom/auto-stop behavior.
+    - Added session-scope note in UI: aggregate and row-level summaries apply to current browser session unless exported.
+  - Why this changed:
+    - Needed cross-capture calibration visibility across multiple takes in one session, without backend changes.
+  - Calibration context recorded:
+    - Three fresh-take coarse sweeps indicate provisional mean-CER sweet spot around `alpha=0.2-0.3`.
+    - `alpha=0.4` is sometimes close but less stable.
+    - `alpha=0.5` is consistently worse in the provided fresh-take coarse sweeps and should not be demo default.
+    - WER remained coarse (`0.8333`) in provided takes; CER is currently more informative.
+  - Tests/checks run:
+    - Static inspection of active path files (`app/index.html`, `app/frontend/App.jsx`, `app/frontend/SynchronizedCaptureTest.jsx`).
+    - Source inspection of aggregate math paths and export wiring.
+    - `rg` checks for new aggregate UI strings and handlers.
+    - Build tooling check:
+      - Vite binary unavailable in current environment (`VITE_UNAVAILABLE`); no dependency install attempted.
+  - What was not tested:
+    - No live browser validation of aggregate table/export actions in this step.
+    - No backend route/model execution in this step.
+  - Current risks:
+    - Aggregate math is session-local in-memory and can be lost on refresh unless exported.
+    - Manual browser verification still required for interactive correctness.
+  - Next recommended step:
+    - Run manual browser validation of aggregate table updates across multiple captures and verify aggregate CSV/JSON output fields.
+
+- **2026-04-28: Post-implementation technical review (docs-only)**
+  - Files inspected:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Files modified:
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Recorded a strict evidence audit for the prior alpha-sweep/frontend update.
+    - Added explicit classification: **acceptable with caveats**.
+    - Documented residual risks and an explicit no-new-feature gate pending manual browser validation.
+  - Why this changed:
+    - Prior implementation claims needed direct source-level verification before additional feature work.
+  - Tests/checks run:
+    - `rg` markers across active frontend + docs for tie-aware summary, sweep modes, custom-input validation, and export diagnostic fields.
+    - Static logic inspection of:
+      - `buildAlphaSweepSummary`
+      - custom alpha parser/validator
+      - sweep execution paths
+      - CSV/JSON export column wiring
+    - Active entry check:
+      - `app/index.html` loads `frontend/SynchronizedCaptureTest.jsx` and `frontend/App.jsx`
+      - `app/frontend/App.jsx` renders `<SynchronizedCaptureTest />`
+    - Vite scaffold duplicate-marker check for new sweep UI strings returned no matches.
+  - What was not tested:
+    - No live backend run in this step.
+    - No browser/mic/camera interaction in this step.
+    - No runtime CSV/JSON export file validation in this step.
+  - Current risks:
+    - Runtime behavior for custom alpha warnings/errors and tie summary still needs browser confirmation.
+    - Tie epsilon (`1e-9`) and duplicate keying (`toFixed(6)`) are acceptable now but may affect edge-case sweeps.
+  - Next recommended step:
+    - Complete manual browser validation checklist on `http://localhost:8000/` before any new feature request.
+
+- **2026-04-28: Alpha sweep evaluation refinement + docs refresh**
+  - Files involved:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Refined alpha sweep summary to be tie-aware:
+      - reports all best alpha ties by fused CER
+      - reports all best alpha ties by fused WER
+      - lists best fused transcript candidates for tied alphas
+      - avoids implying the first tied alpha is uniquely best
+    - Added second sweep mode:
+      - coarse sweep: `0.0, 0.1, 0.2, 0.3, 0.4, 0.5`
+      - fine low-alpha sweep: `0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35`
+    - Added optional custom comma-separated alpha sweep input with validation:
+      - numeric-only
+      - each value in `[0, 1]`
+      - duplicate removal with warning
+      - blocks run on invalid input
+    - Expanded new evaluation/export rows with capture/video diagnostics fields:
+      - `capture_duration_ms`, `audio_duration_ms`, `wav_size_bytes`, `webm_size_bytes`
+      - `audio_sample_rate_hz`, `audio_num_samples`
+      - `decoded_frame_count`, `fps`, `duration_estimate_ms`
+      - `processed_frame_count`, `detection_success_count`
+      - `fallback_count`, `failed_detection_count`, `timestamp_count`
+    - Hardened capture start guard so recording cannot start while upload/sweep is already active.
+    - Preserved use of backend `accepted_fusion_params` when present for logged fusion params.
+  - Why this changed:
+    - Latest manual sweep showed a non-unique best region (`alpha=0.1, 0.2, 0.3` tied on CER/WER), so summary logic needed to represent ties explicitly.
+    - Diagnostics were expanded to make exported rows more useful for post-run analysis.
+  - What was preserved:
+    - Manual fusion controls and preset buttons.
+    - Same-blob rerun behavior.
+    - Manual synchronized upload path.
+    - CSV/JSON export behavior (now with richer columns for new rows).
+    - Optional `Auto-stop at 3.0 seconds`.
+  - Tests/manual validation:
+    - Static inspection of active path files:
+      - `app/index.html`
+      - `app/frontend/App.jsx`
+      - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `rg` checks for active UI strings, sweep functions, and duplicate-component/path risks.
+    - Confirmed `app/index.html` remains the backend-served entry.
+    - Browser run was not executed in this step; manual browser test remains required.
+    - Vite build/run remains environment-caveated (`VITE_UNAVAILABLE` when `vite` binary is missing).
+  - Latest recorded manual sweep context carried forward:
+    - expected phrase: `set blue by k nine now`
+    - duration_ms: `3002`, audio_duration_ms: `2901`
+    - branch transcripts:
+      - audio: `thaio`
+      - video: `setc breiu eeit now`
+    - fused tie region:
+      - alpha `0.1`, `0.2`, `0.3` all produced CER `0.4545` and WER `0.6667`
+  - Caveats:
+    - No backend/model changes were made; quality limitations remain.
+    - Export diagnostics are present for newly appended rows going forward; prior rows may have missing fields.
+
+- **2026-04-28: Active frontend entry audit completed**
+  - Files involved:
+    - `app/index.html`
+    - `app/backend/main.py`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/frontend/index.html` (checked as non-active Vite scaffold)
+  - What changed:
+    - Audit only. No application code changes.
+    - Confirmed backend-served active entry is `app/index.html` (not `app/frontend/index.html`).
+    - Confirmed `app/index.html` loads `frontend/SynchronizedCaptureTest.jsx` and `frontend/App.jsx`.
+    - Confirmed `app/frontend/App.jsx` renders `<SynchronizedCaptureTest />`.
+    - Confirmed active component contains:
+      - `Run Alpha Sweep on Same Blobs`
+      - `Export CSV`
+      - `Export JSON`
+      - `Auto-stop at 3.0 seconds`
+      - fixed-window 2.8-3.0s note
+    - Confirmed no duplicate competing `SynchronizedCaptureTest` component file in `app/`.
+    - Confirmed Vite scaffold (`app/frontend/index.html`, `app/frontend/src/*`) exists but is non-active for backend-served prototype.
+    - Confirmed runtime behavior checks in active component:
+      - Same-blob sweep uses current `wavBlob`/`webmBlob`.
+      - Uses backend `accepted_fusion_params` when present.
+      - Auto-stop timer cleanup appears safe on new start, manual stop, unmount, and effect cleanup.
+  - What was preserved:
+    - Existing backend and frontend runtime behavior.
+    - Existing sweep/export/auto-stop UI and logic.
+  - Tests/manual validation:
+    - Path and mount inspection in code.
+    - String/path grep checks for `Run Alpha Sweep` and `SynchronizedCaptureTest`.
+    - Re-ran frontend build command (`npm run build`) to confirm `VITE_UNAVAILABLE`.
+  - Caveats:
+    - Browser runtime execution still requires manual browser verification.
+    - Vite scaffold remains present and can cause future confusion.
+    - `VITE_UNAVAILABLE` is still an environment/build caveat but does not invalidate backend-served runtime path.
+
+- **2026-04-28: Automated same-blob alpha sweep + export + optional auto-stop added**
+  - Files involved:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - What changed:
+    - Added sequential same-blob alpha sweep (`0.0, 0.1, 0.2, 0.3, 0.4, 0.5`).
+    - Fixed sweep params during automation:
+      - `tau_a=1.0`
+      - `tau_v=1.0`
+      - `beta_a=0.0`
+      - `beta_v=0.0`
+    - Added sweep progress text and end summary (best alpha by CER/WER, best transcript).
+    - Added export of in-memory evaluation log to CSV and JSON.
+    - Added optional `Auto-stop at 3.0 seconds`.
+    - Ensured log rows append per run (including failures) and use backend `accepted_fusion_params` when present.
+  - What was preserved:
+    - Manual fusion controls.
+    - Manual preset buttons.
+    - Same-blob rerun behavior.
+    - Existing diagnostics panels and upload route contract.
+  - Tests/manual validation:
+    - Static code inspection and guard-condition checks.
+    - No fake browser testing.
+  - Caveats:
+    - `npm run build` reports `vite` missing in this environment.
+    - Manual browser test required for full interaction validation.
+
+- **2026-04-28: Clean fixed-window manual sweep result recorded**
+  - Files involved:
+    - Runtime experiment notes (now consolidated into docs handoff).
+  - What changed:
+    - Captured canonical manual result for one clean ~3s sample:
+      - expected phrase: `set blue by k nine now`
+      - duration_ms: `2988`
+      - audio_duration_ms: `2901`
+      - wav_size_bytes: `278572`
+      - webm_size_bytes: `587455`
+      - audio transcript: `b`
+      - video transcript: `lay brlee a t ereg gain`
+      - alpha=0.5 fused: `l b gon`, CER `0.7727`, WER `1.0000`
+      - alpha=0.2 fused: `lay brle ere gaon`, CER `0.7273`, WER `1.0000`
+      - alpha=0.8 fused: `bn`, CER `0.9091`, WER `1.0000`
+  - What was preserved:
+    - No model changes, no retraining, no dependency changes.
+  - Tests/manual validation:
+    - Same-blob reruns and manual parameter sweeps.
+  - Caveats:
+    - Results are directional calibration evidence, not final model-quality conclusions.
+
+- **2026-04-28: Same-blob rerun behavior validated manually**
+  - Files involved:
+    - `app/frontend/SynchronizedCaptureTest.jsx` runtime behavior.
+    - `/api/inference/multimodal/upload` backend response flow.
+  - What changed:
+    - Validation milestone: repeated runs used identical blob payload sizes while changing fusion params only.
+  - What was preserved:
+    - Existing capture blobs and rerun workflow.
+    - Existing diagnostics output.
+  - Tests/manual validation:
+    - Repeated reruns with observed stable WAV/WebM sizes.
+  - Caveats:
+    - Requires careful operator behavior (no recapture between reruns).
+
+- **2026-04-28: Fusion controls integrated for synchronized capture evaluation**
+  - Files involved:
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/backend/routes/inference_routes.py`
+    - `app/backend/inference.py`
+  - What changed:
+    - Frontend controls wired for:
+      - `alpha`
+      - `tau_a`
+      - `tau_v`
+      - `beta_a`
+      - `beta_v`
+    - Backend upload route accepts and returns `accepted_fusion_params`.
+    - Late fusion formula behavior confirmed:
+      - `z_fused = alpha * z_a_prime + (1 - alpha) * z_v_masked`
+  - What was preserved:
+    - Existing upload endpoint and diagnostics structure.
+    - Backward-compatible transcript response fields.
+  - Tests/manual validation:
+    - Manual parameter reruns and branch transcript comparison.
+  - Caveats:
+    - Quality still poor; controls are for evaluation/calibration only.
+
+- **2026-04-28: Synchronized browser multimodal capture path confirmed working**
+  - Files involved:
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/backend/main.py`
+    - `app/backend/routes/inference_routes.py`
+  - What changed:
+    - Stable capture and upload validation path established in prototype UI.
+  - What was preserved:
+    - Existing backend route and inference module contracts.
+    - Existing debug/diagnostic panels.
+  - Tests/manual validation:
+    - Browser capture, stop, upload, and response checks.
+  - Caveats:
+    - Prototype remains fragile; context loss across chats motivated creating persistent `docs/`.
+
+## Notes
+
+- Current repository state appears untracked at top level (`?? app/`, `?? research/`, etc.), which weakens normal git-baseline traceability.
+- Keep this file updated whenever major behavior, route contract, or active-entry assumptions change.

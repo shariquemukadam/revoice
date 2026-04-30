@@ -35,6 +35,8 @@ tmp/
 # Data, archives, generated logs
 data/
 legacy_archive/
+checkpoints/
+docs/*.json
 
 # Model checkpoints / large ML files
 *.pt

@@ -42,18 +42,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
+    <link rel="stylesheet" href="frontend/revoice_light_ui.css?v=capstone-light-ui-20260430-01" />
+
     <style>
       body { font-family: 'Inter', system-ui, sans-serif; }
       /* custom scrollbar */
       ::-webkit-scrollbar { width: 6px; }
-      ::-webkit-scrollbar-track { background: rgba(15,23,42,0.5); }
-      ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.4); border-radius: 3px; }
+      ::-webkit-scrollbar-track { background: rgba(241,245,249,0.9); }
+      ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.35); border-radius: 3px; }
       /* glass card base */
       .glass {
-        background: rgba(30, 41, 59, 0.4);
+        background: rgba(255, 255, 255, 0.82);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
-        border: 1px solid rgba(71, 85, 105, 0.35);
+        border: 1px solid rgba(203, 213, 225, 0.75);
       }
       /* recording pulse ring */
       @keyframes rec-ring {
@@ -71,7 +73,7 @@
       .score-fill { transition: width 0.6s cubic-bezier(0.22,1,0.36,1); }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen">
+<body class="bg-slate-50 text-slate-900 min-h-screen">
   <div id="root"></div>
 
   <!-- Modular components (global functions, NO import/export) -->
@@ -79,7 +81,7 @@
   <script type="text/babel" src="frontend/VideoFeed.jsx"></script>
   <script type="text/babel" src="frontend/MetricsPanel.jsx"></script>
   <script type="text/babel" src="frontend/AudioUploadTest.jsx"></script>
-  <script type="text/babel" src="frontend/SynchronizedCaptureTest.jsx?v=frontend-ui-final-demo-20260429-01"></script>
+  <script type="text/babel" src="frontend/SynchronizedCaptureTest.jsx?v=capstone-light-ui-20260430-01"></script>
   <script type="text/babel" src="frontend/App.jsx"></script>
 
   <!-- Mount React root -->

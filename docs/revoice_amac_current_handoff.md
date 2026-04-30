@@ -1,6 +1,6 @@
 # Revoice / AMAC Current Handoff
 
-Last updated: 2026-04-29 03:40:00 +05:30
+Last updated: 2026-04-30 00:00:00 +05:30
 Scope: Persistent continuity handoff for future ChatGPT/Codex sessions.
 
 ## 1) Project overview
@@ -214,6 +214,126 @@ Moved to collapsed `Advanced` sections:
 Current cache-bust marker:
 - `app/index.html` now loads `SynchronizedCaptureTest.jsx?v=demo-polish-20260429-01`
 - Visible UI marker: `Prompted ASR UI safety version: demo-polish-20260429-01`
+
+## 2.4) Frontend-only capstone light UI redesign
+
+Added on 2026-04-30 as a frontend-only presentation pass for the backend-served demo.
+
+Scope:
+- Modified only active frontend assets:
+  - `app/index.html`
+  - `app/frontend/App.jsx`
+  - `app/frontend/SynchronizedCaptureTest.jsx`
+  - `app/frontend/revoice_light_ui.css`
+- No backend files were changed.
+- No checkpoints were changed.
+- No route, upload URL, or `FormData` field names were changed.
+- No retraining or dependency installation was performed.
+
+New visible layout:
+- Light-mode Revoice header/hero with status chips:
+  - `Prompted Practice`
+  - `Audio + Video`
+  - `Local ASR`
+  - `Not clinical diagnosis`
+- Main Practice card:
+  - expected phrase input
+  - recorded attempt video upload
+  - live synchronized audio/video capture
+  - `Start Capture`, `Stop Capture`, and `Run Practice Analysis`
+  - auto-stop toggle
+  - audio capture mode selector
+  - prompted pretrained ASR scoring checkbox, visually marked as recommended
+- Capture Status card:
+  - camera/mic readiness
+  - WAV/WebM sizes
+  - audio quality badge and human-readable guidance
+  - `Download latest WAV` and `Download latest WebM`
+- Practice Score card:
+  - expected phrase
+  - best prompted transcript
+  - best source
+  - similarity, CER, WER
+  - score progress bar
+  - non-clinical engineering-metric disclaimer
+- Candidate Transcripts card:
+  - CTC audio
+  - lip/video CTC
+  - fused CTC
+  - prompted ASR branches
+  - best candidate highlighting
+- Lip / Video Signal card:
+  - explains that lip movement is part of multimodal analysis
+  - usable lip frame ratio
+  - detection success ratio
+  - visual effort score/label
+
+Preserved behind collapsible sections:
+- `Advanced Research Tools`
+  - fusion controls
+  - presets
+  - coarse/fine/custom alpha sweeps
+  - aggregate alpha summary
+  - import/export log tools
+  - existing advanced dev tools
+- `Technical Diagnostics`
+  - local capture diagnostics
+  - audio quality diagnostics
+  - audio activity timeline
+  - backend upload response
+  - video preprocessing diagnostics
+  - warnings/errors
+- `Evaluation Log & Exports`
+  - local evaluation session table
+  - CSV/JSON export
+  - JSON import
+  - aggregate export
+
+Current frontend cache-bust marker:
+- `app/index.html` loads `frontend/SynchronizedCaptureTest.jsx?v=capstone-light-ui-20260430-01`
+- `app/index.html` loads `frontend/revoice_light_ui.css?v=capstone-light-ui-20260430-01`
+
+Validation status:
+- Static source checks confirmed key labels/functions/fields remain present:
+  - `Start Synchronized Capture`
+  - `Stop Synchronized Capture`
+  - `Run Synchronized Multimodal Upload`
+  - `enable_pretrained_asr`
+  - `Export CSV`
+  - `Export JSON`
+  - `Import Evaluation JSON`
+  - `Run Alpha Sweep on Same Blobs`
+  - `Run Fine Low-Alpha Sweep`
+  - `Download latest WAV`
+  - `Download latest WebM`
+- `npm run build` in `app/frontend` returned `VITE_UNAVAILABLE` because `vite` is not recognized by the local script environment.
+- Manual browser validation is still required on the backend-served path.
+
+Follow-up contrast fix on 2026-04-30:
+- Frontend-only update to `app/frontend/PhraseChallenge.jsx` and `app/frontend/revoice_light_ui.css`.
+- The displayed Phrase Challenge target phrase now uses a dedicated `rv-target-phrase` class with dark text (`#0f172a`), larger size, and heavier weight.
+- Phrase Challenge subtitle/label contrast was raised for the light gradient card.
+- No backend, route, model, checkpoint, upload, or `FormData` behavior changed.
+
+Follow-up practice/exercise/progress UI update on 2026-04-30:
+- Frontend-only update to `app/frontend/App.jsx`, `app/frontend/PhraseChallenge.jsx`, `app/frontend/SynchronizedCaptureTest.jsx`, and `app/frontend/revoice_light_ui.css`.
+- Added exercise categories in the Phrase Challenge card:
+  - `Basic sounds`
+  - `Short words`
+  - `Functional phrases`
+  - `Number/letter phrases`
+  - `Custom phrase`
+- Added difficulty labels for exercise categories.
+- Preserved `Next Phrase` behavior and connected it to the selected category.
+- Added a visible `Progress / Statistics` card sourced from the existing in-browser evaluation log:
+  - attempts completed
+  - best score
+  - average similarity
+  - average CER/WER
+  - latest score
+  - phrase history table
+  - best-performing source summary (`video`, `fused`, `pretrained ASR`, etc.)
+- No backend, route, model, checkpoint, upload, or `FormData` behavior changed.
 
 ## 3) Active frontend/backend paths
 

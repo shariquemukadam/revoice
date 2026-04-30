@@ -5,6 +5,136 @@ Purpose: Chronological continuity log for high-signal project milestones.
 
 ## Recent events (newest first)
 
+- **2026-04-30: Frontend-only practice, exercises, and progress sections**
+  - Files modified:
+    - `app/frontend/App.jsx`
+    - `app/frontend/PhraseChallenge.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/frontend/revoice_light_ui.css`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Added exercise categories to the Phrase Challenge card:
+      - `Basic sounds`
+      - `Short words`
+      - `Functional phrases`
+      - `Number/letter phrases`
+      - `Custom phrase`
+    - Added category difficulty labels.
+    - Kept `Next Phrase` behavior and scoped phrase selection to the selected category.
+    - Added a visible `Progress / Statistics` card with:
+      - attempts completed
+      - best score
+      - average similarity
+      - average CER/WER
+      - latest score
+      - phrase history table
+      - best-performing source summary
+  - What was preserved:
+    - Frontend-only change.
+    - No backend files changed.
+    - No route, upload, `FormData`, model, or checkpoint behavior changed.
+
+- **2026-04-30: Frontend-only Phrase Challenge contrast fix**
+  - Files modified:
+    - `app/frontend/PhraseChallenge.jsx`
+    - `app/frontend/revoice_light_ui.css`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - What changed:
+    - Made the displayed target phrase readable on the new light gradient card.
+    - Added dedicated `rv-target-phrase` styling with dark text (`#0f172a`), larger type, and heavier weight.
+    - Raised contrast for the Phrase Challenge label and sentence subtitle.
+  - What was preserved:
+    - Frontend-only change.
+    - No backend files changed.
+    - No route, upload, `FormData`, model, or checkpoint behavior changed.
+
+- **2026-04-30: Frontend-only capstone light UI redesign**
+  - Files inspected:
+    - `docs/`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+    - `docs/pretrained_asr_fallback_audit_20260429.md`
+    - `docs/live_audio_dataset_plan_20260428.md`
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+  - Files modified:
+    - `app/index.html`
+    - `app/frontend/App.jsx`
+    - `app/frontend/SynchronizedCaptureTest.jsx`
+    - `app/frontend/revoice_light_ui.css`
+    - `docs/revoice_amac_current_handoff.md`
+    - `docs/revoice_amac_change_log.md`
+  - Scope:
+    - Frontend only.
+    - No backend files changed.
+    - No checkpoint files changed.
+    - No retraining.
+    - No dependency installation.
+  - UI changes:
+    - Converted the active backend-served demo to light mode.
+    - Added Revoice hero/status chips:
+      - `Prompted Practice`
+      - `Audio + Video`
+      - `Local ASR`
+      - `Not clinical diagnosis`
+    - Added Main Practice card with phrase input, recorded video upload, live synchronized capture, auto-stop, audio capture mode, and prompted ASR checkbox.
+    - Renamed the primary analyze action to `Run Practice Analysis` while preserving the original synchronized multimodal upload behavior.
+    - Added Capture Status card with camera/mic readiness, WAV/WebM sizes, audio quality badge/guidance, and WAV/WebM downloads.
+    - Added Practice Score card with expected phrase, best prompted transcript, best source, similarity, CER/WER, progress bar, and non-clinical disclaimer.
+    - Added Candidate Transcripts card for CTC audio, lip/video, fused CTC, and prompted ASR candidates with best-candidate highlighting.
+    - Added Lip / Video Signal card for usable lip frame ratio, detection success ratio, visual effort score, and visual effort label.
+  - Advanced/research sections preserved:
+    - Fusion controls and presets.
+    - Coarse/fine/custom alpha sweeps.
+    - Aggregate alpha summary.
+    - Import/export logs.
+    - Raw backend response.
+    - Local capture diagnostics.
+    - Audio quality diagnostics.
+    - Audio activity timeline.
+    - Video preprocessing diagnostics.
+    - Warnings/errors.
+    - Local evaluation session log.
+  - Existing behavior preserved:
+    - Existing upload route and backend response assumptions.
+    - Existing `FormData` field names:
+      - `audio_file`
+      - `video_file`
+      - `alpha`
+      - `tau_a`
+      - `tau_v`
+      - `beta_a`
+      - `beta_v`
+      - `enable_pretrained_asr`
+      - `expected_phrase`
+    - CSV/JSON export field generation was not changed.
+  - Tests/checks run:
+    - Static source inspection of active frontend and requested docs.
+    - `rg` source checks for:
+      - `Start Synchronized Capture`
+      - `Stop Synchronized Capture`
+      - `Run Synchronized Multimodal Upload`
+      - `enable_pretrained_asr`
+      - `Export CSV`
+      - `Export JSON`
+      - `Import Evaluation JSON`
+      - `Run Alpha Sweep on Same Blobs`
+      - `Run Fine Low-Alpha Sweep`
+      - `Download latest WAV`
+      - `Download latest WebM`
+    - `rg` source check confirmed upload `FormData` append calls still use existing field names.
+    - `npm run build` attempted in `app/frontend`.
+  - Vite status:
+    - `VITE_UNAVAILABLE`
+    - Build failed because `vite` is not recognized by the local script environment.
+  - Manual browser validation required:
+    - Start the existing backend-served app and open the active page.
+    - Confirm light-mode rendering and card grouping.
+    - Verify phrase edit, recorded-video analysis, live start/stop capture, auto-stop, audio mode selector, prompted ASR checkbox, downloads, alpha sweeps, imports/exports, backend response, diagnostics, and session log.
+
 - **2026-04-29: Polished demo UI with primary recorded-video workflow and collapsed advanced diagnostics**
   - Goal:
     - Keep recorded-video upload as the primary visible workflow.

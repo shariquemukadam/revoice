@@ -25,6 +25,41 @@ var GRID_CORPUS = (function () {
   return phrases;
 })();
 
+var REVOICE_EXERCISE_CATEGORIES = {
+  basic_sounds: {
+    label: "Basic sounds",
+    difficulty: "Beginner",
+    phrases: ["ah", "ee", "oh", "oo", "pa", "ma", "ta", "ka"],
+  },
+  short_words: {
+    label: "Short words",
+    difficulty: "Easy",
+    phrases: ["blue", "green", "red", "white", "now", "soon", "again", "please"],
+  },
+  functional_phrases: {
+    label: "Functional phrases",
+    difficulty: "Moderate",
+    phrases: [
+      "hello how are you",
+      "I need help",
+      "thank you very much",
+      "please call me",
+      "I am ready now",
+      "see you soon",
+    ],
+  },
+  number_letter_phrases: {
+    label: "Number/letter phrases",
+    difficulty: "Advanced",
+    phrases: GRID_CORPUS,
+  },
+  custom_phrase: {
+    label: "Custom phrase",
+    difficulty: "Custom",
+    phrases: [],
+  },
+};
+
 function App() {
   var _React = React,
       useState  = _React.useState,
@@ -46,6 +81,8 @@ function App() {
   var _mu = useState(false);         var isMultimodalUploading = _mu[0]; var setIsMultimodalUploading = _mu[1];
   var _mr = useState(null);          var multimodalUploadResult = _mr[0]; var setMultimodalUploadResult = _mr[1];
   var _me = useState(null);          var multimodalUploadError = _me[0]; var setMultimodalUploadError = _me[1];
+  var _ec = useState("number_letter_phrases"); var exerciseCategory = _ec[0]; var setExerciseCategory = _ec[1];
+  var _cp = useState("set blue by k nine now"); var customPhrase = _cp[0]; var setCustomPhrase = _cp[1];
 
   var socketRef = useRef(null);
 
@@ -72,16 +109,26 @@ function App() {
     return function () { s && s.disconnect(); };
   }, []);
 
-  // Phrase from corpus
-  var phrase = GRID_CORPUS[phraseIdx] || "";
+  var activeExercise = REVOICE_EXERCISE_CATEGORIES[exerciseCategory] || REVOICE_EXERCISE_CATEGORIES.number_letter_phrases;
+  var activePhraseList = exerciseCategory === "custom_phrase"
+    ? [customPhrase || "Enter a custom phrase"]
+    : (activeExercise.phrases || GRID_CORPUS);
+  var phrase = activePhraseList[phraseIdx % Math.max(1, activePhraseList.length)] || "";
+  var phraseDifficulty = activeExercise.difficulty || "Practice";
 
   var pickNextPhrase = useCallback(function () {
+    if (exerciseCategory === "custom_phrase") return;
     setPhraseIdx(function (prev) {
-      var next = Math.floor(Math.random() * GRID_CORPUS.length);
-      while (next === prev) next = Math.floor(Math.random() * GRID_CORPUS.length);
+      var count = activePhraseList.length || 1;
+      var next = Math.floor(Math.random() * count);
+      while (count > 1 && next === prev) next = Math.floor(Math.random() * count);
       return next;
     });
-  }, []);
+  }, [exerciseCategory, activePhraseList]);
+
+  useEffect(function () {
+    setPhraseIdx(0);
+  }, [exerciseCategory]);
 
   // Load first random phrase
   useEffect(function () { pickNextPhrase(); }, []);
@@ -191,29 +238,25 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-4 py-8 bg-slate-900 text-slate-100 relative overflow-hidden">
+    <div className="min-h-screen flex flex-col items-center px-4 py-8 bg-slate-50 text-slate-900 relative overflow-hidden">
       {/* Background ambient glow */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-[-20%] left-[-10%] w-[600px] h-[600px] bg-blue-600/5 rounded-full blur-[120px]" />
-        <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-emerald-600/5 rounded-full blur-[120px]" />
-        <div className="absolute top-[50%] left-[50%] w-[300px] h-[300px] bg-purple-600/5 rounded-full blur-[100px]" />
-      </div>
+      <div className="fixed inset-0 pointer-events-none bg-gradient-to-b from-sky-50 via-white to-slate-50" />
 
       {/* ── Header ── */}
-      <header className="w-full max-w-3xl flex justify-between items-center mb-10 relative z-10">
+      <header className="w-full max-w-5xl flex justify-between items-center mb-6 relative z-10">
         <div>
-          <h1 className="text-3xl font-extrabold bg-gradient-to-r from-blue-400 via-indigo-400 to-emerald-400 bg-clip-text text-transparent">
-            Revoice AMAC
+          <h1 className="text-3xl font-extrabold text-slate-900">
+            Revoice
           </h1>
-          <p className="text-slate-500 text-xs mt-1 tracking-wide">
-            Prompted Multimodal Speech Practice
+          <p className="text-slate-600 text-sm mt-1">
+            Multimodal speech-practice scoring using audio and lip movement
           </p>
         </div>
         <div
           className={"px-4 py-1.5 rounded-full text-xs font-mono flex items-center gap-2 transition-colors " + (
             status === "Connected"
-              ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-              : "bg-red-500/15 text-red-400 border border-red-500/30"
+              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+              : "bg-red-50 text-red-700 border border-red-200"
           )}
         >
           <span
@@ -226,12 +269,18 @@ function App() {
       </header>
 
       {/* ── Main Content ── */}
-      <main className="w-full max-w-3xl flex flex-col items-center gap-8 relative z-10">
+      <main className="w-full max-w-5xl flex flex-col items-center gap-6 relative z-10">
         <PhraseChallenge
           phrase={phrase}
           phraseIndex={phraseIdx}
-          totalPhrases={GRID_CORPUS.length}
+          totalPhrases={activePhraseList.length}
           onNewPhrase={pickNextPhrase}
+          categories={REVOICE_EXERCISE_CATEGORIES}
+          selectedCategory={exerciseCategory}
+          onCategoryChange={setExerciseCategory}
+          difficulty={phraseDifficulty}
+          customPhrase={customPhrase}
+          onCustomPhraseChange={setCustomPhrase}
         />
         <SynchronizedCaptureTest 
           phrase={phrase}

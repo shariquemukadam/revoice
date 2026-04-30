@@ -438,18 +438,26 @@ function SynchronizedCaptureTest(props) {
 
   function getAudioQualityBadgeClassName(status) {
     if (status === "Good") {
-      return "bg-emerald-500/15 border border-emerald-400/40 text-emerald-200";
+      return "bg-emerald-50 border border-emerald-200 text-emerald-700";
     }
     if (status === "Clipping risk") {
-      return "bg-rose-500/15 border border-rose-400/40 text-rose-200";
+      return "bg-rose-50 border border-rose-200 text-rose-700";
     }
     if (status === "Too much silence") {
-      return "bg-amber-500/15 border border-amber-400/40 text-amber-200";
+      return "bg-amber-50 border border-amber-200 text-amber-800";
     }
     if (status === "Quiet") {
-      return "bg-sky-500/15 border border-sky-400/40 text-sky-200";
+      return "bg-sky-50 border border-sky-200 text-sky-700";
     }
-    return "bg-slate-700/40 border border-slate-600/40 text-slate-300";
+    return "bg-slate-100 border border-slate-200 text-slate-600";
+  }
+
+  function buildAudioQualityGuidance(status) {
+    if (status === "Good") return "Audio level looks usable for practice scoring.";
+    if (status === "Quiet") return "Audio is quiet - move closer to the microphone.";
+    if (status === "Too much silence") return "Too much silence detected - start speaking as soon as recording begins.";
+    if (status === "Clipping risk") return "Clipping risk detected - reduce microphone gain or speak slightly softer.";
+    return "Record an attempt to see audio quality guidance.";
   }
 
   function parseCustomAlphaListInput(inputText) {
@@ -2980,62 +2988,347 @@ function SynchronizedCaptureTest(props) {
     if (numericAlpha == null) return;
     aggregateBestWerKeySet[numericAlpha.toFixed(6)] = true;
   });
+  var promptedCandidateRows = (
+    lastEvaluation &&
+    lastEvaluation.prompted_scoring &&
+    Array.isArray(lastEvaluation.prompted_scoring.ordered_sources)
+  )
+    ? lastEvaluation.prompted_scoring.ordered_sources
+    : [];
+  var bestSourceKey = demoBestUnbiased ? demoBestUnbiased.source : null;
+  var practiceScoreWidth = typeof practiceFeedbackScore === "number" && isFinite(practiceFeedbackScore)
+    ? String(Math.max(0, Math.min(100, practiceFeedbackScore * 100))) + "%"
+    : "0%";
+  var bestTranscriptText = demoBestUnbiased
+    ? String(demoBestUnbiased.transcript_raw || "")
+    : "";
+  var bestSourceLabel = demoBestUnbiased
+    ? String(demoBestUnbiased.label || demoBestUnbiased.source || "n/a")
+    : "n/a";
+  var bestCerText = demoBestUnbiased ? formatMetricNumber(demoBestUnbiased.cer, 4) : "n/a";
+  var bestWerText = demoBestUnbiased ? formatMetricNumber(demoBestUnbiased.wer, 4) : "n/a";
+  var lipUsableRatio = lastEvaluation ? lastEvaluation.usable_lip_frame_ratio : null;
+  var lipDetectionRatio = lastEvaluation ? lastEvaluation.detection_success_ratio : null;
+  var audioGuidance = buildAudioQualityGuidance(demoAudioQualityStatus);
+  var successfulEvaluationRows = evaluationLog.filter(function (row) {
+    return row && String(row.status || "").toLowerCase() === "ok";
+  });
+  var progressRows = successfulEvaluationRows.length ? successfulEvaluationRows : evaluationLog;
+  function readRowNumber(row, keys) {
+    for (var idx = 0; idx < keys.length; idx++) {
+      var value = toFiniteNumber(row && row[keys[idx]]);
+      if (value != null) return value;
+    }
+    return null;
+  }
+  function averageRowNumber(rows, keys) {
+    var total = 0;
+    var count = 0;
+    rows.forEach(function (row) {
+      var value = readRowNumber(row, keys);
+      if (value == null) return;
+      total += value;
+      count += 1;
+    });
+    return count ? total / count : null;
+  }
+  var progressAttemptsCompleted = evaluationLog.length;
+  var progressBestScore = null;
+  var progressBestSourceCounts = {};
+  progressRows.forEach(function (row) {
+    var similarityValue = readRowNumber(row, ["best_unbiased_similarity", "best_prompted_similarity", "pretrained_asr_basic_similarity"]);
+    if (similarityValue != null && (progressBestScore == null || similarityValue > progressBestScore)) {
+      progressBestScore = similarityValue;
+    }
+    var sourceKey = row && (row.best_unbiased_source || row.best_prompted_source);
+    if (sourceKey) {
+      var sourceText = String(sourceKey);
+      progressBestSourceCounts[sourceText] = (progressBestSourceCounts[sourceText] || 0) + 1;
+    }
+  });
+  var progressAverageSimilarity = averageRowNumber(progressRows, ["best_unbiased_similarity", "best_prompted_similarity", "pretrained_asr_basic_similarity"]);
+  var progressAverageCer = averageRowNumber(progressRows, ["best_unbiased_CER", "best_prompted_CER", "fused_cer", "cer"]);
+  var progressAverageWer = averageRowNumber(progressRows, ["best_unbiased_WER", "best_prompted_WER", "fused_wer", "wer"]);
+  var latestProgressRow = evaluationLog.length ? evaluationLog[evaluationLog.length - 1] : null;
+  var latestProgressScore = latestProgressRow
+    ? readRowNumber(latestProgressRow, ["best_unbiased_similarity", "best_prompted_similarity", "pretrained_asr_basic_similarity"])
+    : null;
+  var bestSourcePerformed = "n/a";
+  Object.keys(progressBestSourceCounts).forEach(function (sourceKey) {
+    if (
+      bestSourcePerformed === "n/a" ||
+      progressBestSourceCounts[sourceKey] > progressBestSourceCounts[bestSourcePerformed]
+    ) {
+      bestSourcePerformed = sourceKey;
+    }
+  });
+  function formatBestSourceForDisplay(sourceKey) {
+    if (!sourceKey || sourceKey === "n/a") return "n/a";
+    if (sourceKey === "video") return "video";
+    if (sourceKey === "fused") return "fused";
+    if (sourceKey === "pretrained_asr_basic" || sourceKey === "pretrained_asr_target" || sourceKey === "pretrained_asr") {
+      return "pretrained ASR";
+    }
+    if (sourceKey === "ctc_audio") return "audio";
+    return String(sourceKey).replace(/_/g, " ");
+  }
+  var phraseHistoryRows = evaluationLog.slice(Math.max(0, evaluationLog.length - 8)).reverse();
 
   return (
-    <div className="bg-white/5 backdrop-blur-md rounded-3xl p-6 w-full border border-white/10">
-      <div className="mt-4 rounded-2xl bg-slate-900/50 border border-slate-700/60 p-4">
-        <div className="text-[11px] uppercase tracking-[0.14em] text-slate-300 mb-2">Main Workflow</div>
-        <label className="block text-[11px] text-slate-400 mb-1 uppercase tracking-[0.14em]">
-          Target phrase
-        </label>
-        <input
-          type="text"
-          value={expectedPhrase}
-          onChange={function (event) { setExpectedPhrase(event.target.value); }}
-          placeholder="Enter the phrase to practice"
-          className="w-full rounded-xl bg-slate-950/70 border border-slate-700 px-3 py-2 text-sm text-slate-100"
-        />
-        <div className="mt-3 flex flex-wrap gap-3 items-center">
+    <div className="revoice-light w-full">
+      <section className="rv-page-card rv-hero rounded-3xl p-6 md:p-8 w-full">
+        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.18em] text-sky-700 font-bold">Prompted speech practice</div>
+            <h2 className="mt-2 text-4xl font-extrabold text-slate-950">Revoice</h2>
+            <p className="mt-2 text-base text-slate-600 max-w-2xl">
+              Multimodal speech-practice scoring using audio and lip movement
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 md:justify-end">
+            <span className="rv-chip">Prompted Practice</span>
+            <span className="rv-chip">Audio + Video</span>
+            <span className="rv-chip">Local ASR</span>
+            <span className="rv-chip">Not clinical diagnosis</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-5 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-5">
+        <div className="rv-card rounded-3xl p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-xl font-bold text-slate-950">Practice</h3>
+              <p className="mt-1 text-sm text-slate-600">Read the phrase aloud when recording starts.</p>
+            </div>
+            {isCapturing && (
+              <span className="rounded-full bg-red-50 border border-red-200 px-3 py-1 text-xs font-bold text-red-700">
+                REC {elapsedSeconds.toFixed(1)}s
+              </span>
+            )}
+          </div>
+
+          <label className="mt-5 block text-xs font-bold text-slate-600 uppercase tracking-[0.12em]">
+            Expected phrase
+          </label>
           <input
-            type="file"
-            accept="video/webm,video/mp4,video/quicktime,.webm,.mp4,.mov,.mkv"
-            onChange={onRecordedVideoFileChange}
-            disabled={isCapturing || isTransitioning || isUploading || isRecordedVideoUploading || isAlphaSweepRunning}
-            className="text-xs text-slate-300 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-slate-700 file:text-slate-100 hover:file:bg-slate-600"
+            type="text"
+            value={expectedPhrase}
+            onChange={function (event) { setExpectedPhrase(event.target.value); }}
+            placeholder="Enter the phrase to practice"
+            className="mt-2 w-full rounded-2xl border px-4 py-3 text-base"
           />
-          <button
-            onClick={runRecordedVideoUpload}
-            disabled={!recordedVideoFile || isCapturing || isTransitioning || isUploading || isRecordedVideoUploading || isAlphaSweepRunning}
-            className={
-              "px-4 py-2 rounded-xl font-semibold text-sm transition-colors " +
-              (!recordedVideoFile || isCapturing || isTransitioning || isUploading || isRecordedVideoUploading || isAlphaSweepRunning
-                ? "bg-slate-700 text-slate-400 cursor-not-allowed"
-                : "bg-sky-700 hover:bg-sky-600 text-white")
-            }
-          >
-            {isRecordedVideoUploading ? "Running analysis..." : "Run Analysis"}
-          </button>
+
+          <div className="mt-5 rounded-2xl border border-sky-100 bg-sky-50/60 p-4">
+            <div className="text-sm font-semibold text-slate-800">Recorded attempt video</div>
+            <p className="mt-1 text-sm text-slate-600">
+              Select a short video with both voice and visible lips, then run the same multimodal analysis route.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3 items-center">
+              <input
+                type="file"
+                accept="video/webm,video/mp4,video/quicktime,.webm,.mp4,.mov,.mkv"
+                onChange={onRecordedVideoFileChange}
+                disabled={isCapturing || isTransitioning || isUploading || isRecordedVideoUploading || isAlphaSweepRunning}
+                className="text-sm text-slate-600 file:mr-3 file:px-4 file:py-2 file:rounded-xl file:border-0 file:bg-white file:text-slate-700 hover:file:bg-slate-50"
+              />
+              <button
+                onClick={runRecordedVideoUpload}
+                disabled={!recordedVideoFile || isCapturing || isTransitioning || isUploading || isRecordedVideoUploading || isAlphaSweepRunning}
+                className={
+                  "px-5 py-2.5 rounded-2xl font-bold text-sm transition-colors " +
+                  (!recordedVideoFile || isCapturing || isTransitioning || isUploading || isRecordedVideoUploading || isAlphaSweepRunning
+                    ? "rv-disabled"
+                    : "rv-primary-btn")
+                }
+              >
+                {isRecordedVideoUploading ? "Running analysis..." : "Run Practice Analysis"}
+              </button>
+            </div>
+            <div className="mt-2 text-xs text-slate-500">
+              Selected video: {recordedVideoFile ? (recordedVideoFile.name + " | " + String(recordedVideoFile.size) + " bytes") : "none"}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-500">Debug label: Run Recorded Video Upload</div>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="text-sm font-semibold text-slate-800">Live synchronized capture</div>
+            <div className="mt-3 relative overflow-hidden rounded-2xl rv-video-frame aspect-video border border-slate-200">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+              />
+              {!cameraReady && (
+                <div className="absolute inset-0 flex items-center justify-center text-slate-500 text-sm bg-slate-100">
+                  Camera standby
+                </div>
+              )}
+              {isCapturing && (
+                <div className="absolute top-3 right-3 flex items-center gap-2 bg-red-600 rounded-full px-3 py-1 text-xs font-bold text-white">
+                  <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                  REC {elapsedSeconds.toFixed(1)}s
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-3 items-center">
+              <button
+                onClick={startSynchronizedCapture}
+                disabled={isCapturing || isTransitioning || isUploading || isAlphaSweepRunning}
+                className={
+                  "px-4 py-2 rounded-xl font-bold text-sm transition-colors " +
+                  (isCapturing || isTransitioning || isUploading || isAlphaSweepRunning
+                    ? "rv-disabled"
+                    : "rv-primary-btn")
+                }
+              >
+                Start Capture
+              </button>
+              <button
+                onClick={stopSynchronizedCapture}
+                disabled={!isCapturing || isTransitioning}
+                className={
+                  "px-4 py-2 rounded-xl font-bold text-sm transition-colors " +
+                  (!isCapturing || isTransitioning
+                    ? "rv-disabled"
+                    : "rv-danger-btn")
+                }
+              >
+                Stop Capture
+              </button>
+              <button
+                onClick={runSynchronizedMultimodalUpload}
+                disabled={!wavBlob || !webmBlob || isCapturing || isTransitioning || isUploading || isAlphaSweepRunning}
+                className={
+                  "px-4 py-2 rounded-xl font-bold text-sm transition-colors " +
+                  (!wavBlob || !webmBlob || isCapturing || isTransitioning || isUploading || isAlphaSweepRunning
+                    ? "rv-disabled"
+                    : "rv-primary-btn")
+                }
+              >
+                {isUploading ? "Uploading..." : "Run Practice Analysis"}
+              </button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={autoStopAtThreeSeconds}
+                  onChange={function (event) { setAutoStopAtThreeSeconds(!!event.target.checked); }}
+                  disabled={isCapturing || isTransitioning}
+                />
+                Auto-stop at 3.0 seconds
+              </label>
+              <label className="text-sm text-slate-700">
+                <span className="block text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Audio capture mode</span>
+                <select
+                  value={audioCaptureMode}
+                  onChange={function (event) { setAudioCaptureMode(String(event.target.value || "browser_default")); }}
+                  disabled={isCapturing || isTransitioning}
+                  className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
+                >
+                  <option value="browser_default">Browser default</option>
+                  <option value="raw_mic_no_processing">Raw mic / no processing</option>
+                </select>
+              </label>
+            </div>
+
+            <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={enablePretrainedAsr}
+                onChange={function (event) { setEnablePretrainedAsr(!!event.target.checked); }}
+                disabled={isCapturing || isTransitioning || isUploading || isAlphaSweepRunning}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-bold">Run prompted pretrained ASR scoring</span>
+                <span className="ml-2 rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-bold text-sky-700">recommended</span>
+                <span className="block mt-1 text-slate-500">Adds a local faster-whisper scoring branch without replacing CTC fusion.</span>
+              </span>
+            </label>
+            <div className="mt-2 text-[11px] text-slate-500">Debug labels preserved: Start Synchronized Capture, Stop Synchronized Capture, Run Synchronized Multimodal Upload.</div>
+          </div>
         </div>
-        <div className="mt-2 text-xs text-slate-400">
-          Selected video: {recordedVideoFile ? (recordedVideoFile.name + " | " + String(recordedVideoFile.size) + " bytes") : "none"}
+
+        <div className="flex flex-col gap-5">
+          <div className="rv-card rounded-3xl p-5">
+            <h3 className="text-lg font-bold text-slate-950">Capture Status</h3>
+            <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div className="rv-soft-card rounded-2xl p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Camera / mic</div>
+                <div className="mt-1 font-semibold">{cameraReady ? "Ready" : "Standby"}</div>
+              </div>
+              <div className="rv-soft-card rounded-2xl p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Mode</div>
+                <div className="mt-1 font-semibold">{getAudioCaptureModeLabel(audioCaptureMode)}</div>
+              </div>
+              <div className="rv-soft-card rounded-2xl p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">WAV</div>
+                <div className="mt-1 font-semibold">{wavBlob ? (wavBlob.size + " bytes") : "missing"}</div>
+              </div>
+              <div className="rv-soft-card rounded-2xl p-3">
+                <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">WebM</div>
+                <div className="mt-1 font-semibold">{webmBlob ? (webmBlob.size + " bytes") : "missing"}</div>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 items-center">
+              <span className={"text-xs font-bold px-3 py-1.5 rounded-full " + getAudioQualityBadgeClassName(demoAudioQualityStatus)}>
+                {String(demoAudioQualityStatus)}
+              </span>
+              <span className="text-sm rv-guidance">{audioGuidance}</span>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                onClick={downloadLatestWavBlob}
+                disabled={!wavBlob}
+                className={"px-3 py-2 rounded-xl font-bold text-xs " + (!wavBlob ? "rv-disabled" : "rv-secondary-btn")}
+              >
+                Download latest WAV
+              </button>
+              <button
+                onClick={downloadLatestWebmBlob}
+                disabled={!webmBlob}
+                className={"px-3 py-2 rounded-xl font-bold text-xs " + (!webmBlob ? "rv-disabled" : "rv-secondary-btn")}
+              >
+                Download latest WebM
+              </button>
+            </div>
+          </div>
+
+          <div className="rv-card rounded-3xl p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-950">Practice Score</h3>
+                <p className="mt-1 text-sm text-slate-600">Practice score is an engineering similarity metric, not a clinical assessment.</p>
+              </div>
+              <div className="text-3xl font-extrabold text-sky-700">{formatPercent(practiceFeedbackScore, 0)}</div>
+            </div>
+            <div className="mt-4 rv-score-track">
+              <div className="rv-score-fill" style={{ width: practiceScoreWidth }} />
+            </div>
+            {lastEvaluation ? (
+              <div className="mt-4 space-y-2 text-sm">
+                <div><span className="font-bold">Expected phrase:</span> {String(lastEvaluation.expected_phrase_raw)}</div>
+                <div><span className="font-bold">Best prompted transcript:</span> {bestTranscriptText || "n/a"}</div>
+                <div><span className="font-bold">Best source:</span> {bestSourceLabel}</div>
+                <div><span className="font-bold">Similarity:</span> {formatPercent(demoBestUnbiasedSimilarity, 1)} | <span className="font-bold">CER:</span> {bestCerText} | <span className="font-bold">WER:</span> {bestWerText}</div>
+                {practiceFeedbackScoreWarning && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-800">{practiceFeedbackScoreWarning}</div>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-600">
+                Record and run analysis to see your practice score.
+              </div>
+            )}
+          </div>
         </div>
-        <div className="mt-2 text-[11px] text-sky-300">
-          Recorded video upload is recommended for stable audio and lip analysis.
-        </div>
-        <label className="mt-3 flex items-start gap-2 text-xs text-slate-200">
-          <input
-            type="checkbox"
-            checked={enablePretrainedAsr}
-            onChange={function (event) { setEnablePretrainedAsr(!!event.target.checked); }}
-            disabled={isCapturing || isTransitioning || isUploading || isAlphaSweepRunning}
-            className="mt-0.5"
-          />
-          <span>
-            <span className="font-semibold">Run prompted pretrained ASR scoring</span>
-            <span className="block mt-1 text-slate-400">Free ASR is used for recognition; target-aware ASR remains assisted-only.</span>
-          </span>
-        </label>
-      </div>
+      </section>
 
       {uploadResult && uploadResult.status === "ok" && lastEvaluation && (
         <details className="mt-4 rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-3 text-xs text-emerald-100">
@@ -3073,8 +3366,169 @@ function SynchronizedCaptureTest(props) {
         </details>
       )}
 
+      <section className="mt-5 grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-5">
+        <div className="rv-card rounded-3xl p-5">
+          <h3 className="text-lg font-bold text-slate-950">Candidate Transcripts</h3>
+          <p className="mt-1 text-sm text-slate-600">Raw transcript candidates remain visible so audio, lip/video, fused CTC, and prompted ASR can be compared.</p>
+          {promptedCandidateRows.length > 0 ? (
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr>
+                    <th className="pr-4 pb-2">Source</th>
+                    <th className="pr-4 pb-2">Transcript</th>
+                    <th className="pr-4 pb-2">Similarity</th>
+                    <th className="pr-4 pb-2">CER</th>
+                    <th className="pr-4 pb-2">WER</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {promptedCandidateRows.map(function (candidate) {
+                    var isBestCandidate = candidate.source === bestSourceKey;
+                    return (
+                      <tr key={"candidate_card_" + candidate.source} className={"border-t " + (isBestCandidate ? "bg-sky-50" : "")}>
+                        <td className="pr-4 py-3 font-semibold whitespace-nowrap">
+                          {candidate.label}
+                          {isBestCandidate && <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-700">best</span>}
+                        </td>
+                        <td className="pr-4 py-3">{String(candidate.transcript_raw || "") || "n/a"}</td>
+                        <td className="pr-4 py-3">{formatPercent(candidate.similarity, 1)}</td>
+                        <td className="pr-4 py-3">{formatMetricNumber(candidate.cer, 4)}</td>
+                        <td className="pr-4 py-3">{formatMetricNumber(candidate.wer, 4)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-600">
+              Candidate transcripts will appear after analysis.
+            </div>
+          )}
+        </div>
+
+        <div className="rv-card rounded-3xl p-5">
+          <h3 className="text-lg font-bold text-slate-950">Lip / Video Signal</h3>
+          <p className="mt-1 text-sm text-slate-600">
+            Lip movement is part of the multimodal analysis. These values show whether the face/lip stream was usable.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rv-soft-card rounded-2xl p-4">
+              <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Usable lip frames</div>
+              <div className="mt-2 text-2xl font-extrabold text-sky-700">{formatPercent(lipUsableRatio, 1)}</div>
+            </div>
+            <div className="rv-soft-card rounded-2xl p-4">
+              <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Detection success</div>
+              <div className="mt-2 text-2xl font-extrabold text-sky-700">{formatPercent(lipDetectionRatio, 1)}</div>
+            </div>
+            <div className="rv-soft-card rounded-2xl p-4">
+              <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Visual effort</div>
+              <div className="mt-2 text-2xl font-extrabold text-sky-700">{formatPercent(demoVisualEffortScore, 1)}</div>
+            </div>
+            <div className="rv-soft-card rounded-2xl p-4">
+              <div className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Label</div>
+              <div className="mt-2 text-2xl font-extrabold text-slate-800">{String(demoVisualEffortLabel)}</div>
+            </div>
+          </div>
+          {demoVisualEffort && demoVisualEffort.visual_effort_warning && (
+            <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+              {String(demoVisualEffort.visual_effort_warning)}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="mt-5 rv-card rounded-3xl p-5 w-full">
+        <div className="flex flex-col gap-1 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-slate-950">Progress / Statistics</h3>
+            <p className="mt-1 text-sm text-slate-600">Session-level practice summary from completed local evaluation rows.</p>
+          </div>
+          <div className="text-sm font-bold text-sky-700">
+            Best source: {formatBestSourceForDisplay(bestSourcePerformed)}
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Attempts</div>
+            <div className="rv-stat-value mt-2">{String(progressAttemptsCompleted)}</div>
+          </div>
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Best score</div>
+            <div className="rv-stat-value mt-2">{formatPercent(progressBestScore, 0)}</div>
+          </div>
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Avg similarity</div>
+            <div className="rv-stat-value mt-2">{formatPercent(progressAverageSimilarity, 0)}</div>
+          </div>
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Avg CER</div>
+            <div className="rv-stat-value mt-2">{formatMetricNumber(progressAverageCer, 3)}</div>
+          </div>
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Avg WER</div>
+            <div className="rv-stat-value mt-2">{formatMetricNumber(progressAverageWer, 3)}</div>
+          </div>
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Latest score</div>
+            <div className="rv-stat-value mt-2">{formatPercent(latestProgressScore, 0)}</div>
+          </div>
+          <div className="rv-soft-card rounded-2xl p-3">
+            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Best source</div>
+            <div className="mt-2 text-base font-extrabold text-slate-900">{formatBestSourceForDisplay(bestSourcePerformed)}</div>
+          </div>
+        </div>
+
+        <div className="mt-5 overflow-x-auto">
+          <table className="min-w-full text-left text-sm border-collapse">
+            <thead>
+              <tr>
+                <th className="pr-4 pb-2">Attempt</th>
+                <th className="pr-4 pb-2">Phrase</th>
+                <th className="pr-4 pb-2">Latest/best source</th>
+                <th className="pr-4 pb-2">Similarity</th>
+                <th className="pr-4 pb-2">CER</th>
+                <th className="pr-4 pb-2">WER</th>
+                <th className="pr-4 pb-2">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {phraseHistoryRows.length > 0 ? (
+                phraseHistoryRows.map(function (row) {
+                  var rowSimilarity = readRowNumber(row, ["best_unbiased_similarity", "best_prompted_similarity", "pretrained_asr_basic_similarity"]);
+                  var rowCer = readRowNumber(row, ["best_unbiased_CER", "best_prompted_CER", "fused_cer", "cer"]);
+                  var rowWer = readRowNumber(row, ["best_unbiased_WER", "best_prompted_WER", "fused_wer", "wer"]);
+                  var rowSource = row.best_unbiased_source || row.best_prompted_source || "";
+                  return (
+                    <tr key={"progress_history_" + String(row.attempt_number)} className="border-t">
+                      <td className="pr-4 py-3 font-semibold">{String(row.attempt_number || "")}</td>
+                      <td className="pr-4 py-3">{String(row.expected_phrase || "")}</td>
+                      <td className="pr-4 py-3">{formatBestSourceForDisplay(rowSource)}</td>
+                      <td className="pr-4 py-3">{formatPercent(rowSimilarity, 1)}</td>
+                      <td className="pr-4 py-3">{formatMetricNumber(rowCer, 4)}</td>
+                      <td className="pr-4 py-3">{formatMetricNumber(rowWer, 4)}</td>
+                      <td className="pr-4 py-3">{String(row.status || "")}</td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr className="border-t">
+                  <td className="pr-4 py-4 text-slate-500" colSpan="7">
+                    No phrase history yet. Run a practice analysis to add the first attempt.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {uploadResult && uploadResult.status === "ok" && lastEvaluation && lastEvaluation.prompted_scoring && (
-        <div className="mt-4 rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 text-xs text-sky-100">
+        <details className="mt-5 rounded-2xl p-4 text-xs">
+          <summary className="cursor-pointer font-semibold">Technical scoring detail</summary>
+          <div className="mt-3 rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 text-xs text-sky-100">
           <div className="font-semibold mb-2">Main Practice Feedback</div>
           <div>expected_phrase: {String(lastEvaluation.prompted_scoring.expected_phrase_raw)}</div>
           <div>normalized_expected_phrase: {String(lastEvaluation.prompted_scoring.normalized_expected_phrase)}</div>
@@ -3220,16 +3674,17 @@ function SynchronizedCaptureTest(props) {
           <div className="mt-1 text-sky-200">
             Target-aware decode can bias recognition toward the displayed phrase but does not force correctness.
           </div>
-        </div>
+          </div>
+        </details>
       )}
 
       
-      <details className="mt-8 rounded-xl bg-slate-900/30 border border-slate-700/50 p-4 w-full">
-        <summary className="cursor-pointer text-base font-semibold text-slate-200">Advanced Diagnostics</summary>
+      <details className="mt-8 rounded-3xl p-5 w-full">
+        <summary className="cursor-pointer text-base font-semibold">Advanced Research Tools</summary>
         <div className="mt-4 flex flex-col gap-6">
           {props.advancedDevTools}
-<details className="mt-4 rounded-xl bg-slate-900/30 border border-slate-700/50 p-3">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-200">Advanced Controls and Live Capture (Secondary)</summary>
+<details className="mt-4 rounded-2xl p-4">
+        <summary className="cursor-pointer text-sm font-semibold">Fusion Controls and Live Capture Research Tools</summary>
 
       <div className="mt-3">
         <label className="block text-[11px] text-slate-400 mb-1 uppercase tracking-[0.14em]">
@@ -3719,8 +4174,8 @@ function SynchronizedCaptureTest(props) {
       </details>
 
       {uploadResult && (
-        <details className="mt-4 rounded-xl bg-slate-900/60 border border-slate-700/50 p-3 text-xs text-slate-300">
-          <summary className="cursor-pointer text-slate-200 font-semibold">Advanced Diagnostics: Backend Upload Response</summary>
+        <details className="mt-4 rounded-2xl p-4 text-xs">
+          <summary className="cursor-pointer font-semibold">Technical Diagnostics: Backend Upload Response</summary>
           <div className="mt-3">
           <div className="text-slate-200 font-semibold mb-2">Backend Upload Response</div>
           <div>status: {String(uploadResult.status)}</div>
@@ -3811,8 +4266,8 @@ function SynchronizedCaptureTest(props) {
         </details>
       )}
 
-      <details className="mt-4 rounded-xl bg-slate-900/40 border border-slate-700/50 p-3 text-xs text-slate-300">
-        <summary className="cursor-pointer text-slate-200 font-semibold">Advanced Diagnostics: Session Log, Import/Export, Aggregate</summary>
+      <details className="mt-4 rounded-2xl p-4 text-xs">
+        <summary className="cursor-pointer font-semibold">Evaluation Log & Exports</summary>
         <div className="mt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-slate-200 font-semibold">Local Evaluation Session Log</div>
